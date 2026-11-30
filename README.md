@@ -24,7 +24,7 @@ The app is under active development and supported by its maintainers.
 
 ### Standalone Web App - Instructions
 
-1. Install [Node](https://nodejs.org/) and [pnpm](https://pnpm.io/installation)
+1. Install [Node](https://nodejs.org/) 24.15.0 or later and [pnpm](https://pnpm.io/installation) 10 (pnpm switches to the exact version pinned in `package.json` on its own)
 2. Fork the `tangle-ui` repo - we recommend colocating the repo with the backend
 3. Navigate to the forked repo and install dependencies with `pnpm install`
 4. You are now ready to go! Run the app with `pnpm start` 🚀
