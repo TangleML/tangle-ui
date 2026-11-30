@@ -117,33 +117,69 @@ export const ProjectSessionList = observer(function ProjectSessionList({
   const listed = onlySessionIds
     ? sessions.filter((session) => onlySessionIds.has(session.sessionId))
     : sessions;
-  const activeIndex = listed.findIndex(
-    (session) => session.sessionId === activeSessionId,
-  );
-  const visible =
-    onlySessionIds || showAll || activeIndex >= PREVIEW_COUNT
-      ? listed
-      : listed.slice(0, PREVIEW_COUNT);
+  const listedIds = new Set(listed.map((session) => session.sessionId));
+  const byId = new Map(listed.map((session) => [session.sessionId, session]));
+  const childrenByParent = new Map<string, ProjectSession[]>();
+  const roots: ProjectSession[] = [];
+  for (const session of listed) {
+    const parentId = session.parentSessionId;
+    if (parentId && listedIds.has(parentId)) {
+      const siblings = childrenByParent.get(parentId) ?? [];
+      siblings.push(session);
+      childrenByParent.set(parentId, siblings);
+    } else {
+      roots.push(session);
+    }
+  }
+
+  function rootIdOf(sessionId: string): string {
+    let current = byId.get(sessionId);
+    while (current?.parentSessionId && listedIds.has(current.parentSessionId)) {
+      current = byId.get(current.parentSessionId);
+    }
+    return current?.sessionId ?? sessionId;
+  }
+
+  const activeRootIndex = activeSessionId
+    ? roots.findIndex((root) => root.sessionId === rootIdOf(activeSessionId))
+    : -1;
+  const visibleRoots =
+    onlySessionIds || showAll || activeRootIndex >= PREVIEW_COUNT
+      ? roots
+      : roots.slice(0, PREVIEW_COUNT);
+
+  function renderNode(session: ProjectSession) {
+    const children = childrenByParent.get(session.sessionId) ?? [];
+    return (
+      <BlockStack as="li" align="stretch" key={session.sessionId}>
+        <SessionRow
+          as="div"
+          label={labelFor(session.sessionId)}
+          createdAt={session.createdAt}
+          runState={runStates.get(session.sessionId)}
+          selected={session.sessionId === activeSessionId}
+          onOpen={() => openSession(session.sessionId)}
+          onRename={() => void rename(session)}
+        />
+        {children.length > 0 && (
+          <BlockStack
+            as="ul"
+            align="stretch"
+            className="ms-3 border-s border-border/50"
+          >
+            {children.map((child) => renderNode(child))}
+          </BlockStack>
+        )}
+      </BlockStack>
+    );
+  }
 
   return (
     <BlockStack align="stretch">
       <BlockStack as="ul" align="stretch">
-        {visible.map((session) => {
-          const label = labelFor(session.sessionId);
-          return (
-            <SessionRow
-              key={session.sessionId}
-              label={label}
-              createdAt={session.createdAt}
-              runState={runStates.get(session.sessionId)}
-              selected={session.sessionId === activeSessionId}
-              onOpen={() => openSession(session.sessionId)}
-              onRename={() => void rename(session)}
-            />
-          );
-        })}
+        {visibleRoots.map((session) => renderNode(session))}
       </BlockStack>
-      {visible.length < listed.length && (
+      {visibleRoots.length < roots.length && (
         <Button
           variant="subtle"
           size="row"
@@ -173,6 +209,7 @@ function SessionRow({
   selected,
   onOpen,
   onRename,
+  as,
 }: {
   label: string;
   createdAt: Date;
@@ -180,9 +217,11 @@ function SessionRow({
   selected: boolean;
   onOpen: () => void;
   onRename: () => void;
+  as?: "li" | "div";
 }) {
   return (
     <ListItem
+      as={as}
       title={label}
       tooltip={[
         label,

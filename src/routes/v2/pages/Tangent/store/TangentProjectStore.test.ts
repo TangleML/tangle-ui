@@ -621,7 +621,11 @@ describe("TangentProjectStore.startSession", () => {
 
     await store.startSession();
 
-    expect(io.attachSession).toHaveBeenCalledWith("new-session", undefined);
+    expect(io.attachSession).toHaveBeenCalledWith(
+      "new-session",
+      undefined,
+      undefined,
+    );
     expect(io.newSession.mock.invocationCallOrder[0]).toBeLessThan(
       io.attachSession.mock.invocationCallOrder[0],
     );
@@ -653,6 +657,7 @@ describe("TangentProjectStore.startSession", () => {
     expect(io.attachSession).toHaveBeenCalledWith(
       "new-session",
       "Repair run 7",
+      undefined,
     );
   });
 
@@ -756,7 +761,11 @@ describe("TangentProjectStore.startSession", () => {
       content: sessionMemorySeed("project-1", null),
     });
     expect(io.notify).not.toHaveBeenCalled();
-    expect(io.attachSession).toHaveBeenCalledWith("new-session", undefined);
+    expect(io.attachSession).toHaveBeenCalledWith(
+      "new-session",
+      undefined,
+      undefined,
+    );
     expect(consoleError).toHaveBeenCalled();
     consoleError.mockRestore();
   });
@@ -780,6 +789,65 @@ describe("TangentProjectStore.startSession", () => {
     const withIo = new TangentProjectStore("project-1");
     withIo.setSessionIo(makeSessionIo(null));
     await expect(withIo.startSession()).resolves.toBe(true);
+  });
+});
+
+describe("TangentProjectStore.startChildSession", () => {
+  it("attaches the child under its parent without switching away from it", async () => {
+    const store = new TangentProjectStore("project-1");
+    const io = makeSessionIo(null);
+    store.setSessionIo(io);
+
+    await store.startSession();
+    const hostSessionId = store.activeSessionId;
+
+    io.newSession.mockResolvedValueOnce({ sessionId: "spawned-session" });
+    io.attachSession.mockResolvedValueOnce({ id: "resource-2" });
+
+    const sessionId = await store.startChildSession({
+      prompt: "Build a churn pipeline",
+      name: "Build a churn pipeline",
+      bundleId: "tangle-dispatcher",
+    });
+
+    expect(sessionId).toBe("spawned-session");
+    expect(store.activeSessionId).toBe(hostSessionId);
+    expect(io.attachSession).toHaveBeenLastCalledWith(
+      "spawned-session",
+      "Build a churn pipeline",
+      hostSessionId,
+    );
+    expect(store.chatTabs).toHaveLength(0);
+    expect(io.newSession.mock.calls.at(-1)?.[1]).toBe("tangle-dispatcher");
+  });
+
+  it("selects the child when there is no active session to parent it", async () => {
+    const store = new TangentProjectStore("project-1");
+    const io = makeSessionIo(null);
+    store.setSessionIo(io);
+
+    io.newSession.mockResolvedValueOnce({ sessionId: "spawned-session" });
+    io.attachSession.mockResolvedValueOnce({ id: "resource-2" });
+
+    const sessionId = await store.startChildSession({
+      prompt: "Build a churn pipeline",
+      bundleId: "tangle-dispatcher",
+    });
+
+    expect(sessionId).toBe("spawned-session");
+    expect(store.activeSessionId).toBe("spawned-session");
+    expect(io.attachSession).toHaveBeenLastCalledWith(
+      "spawned-session",
+      undefined,
+      undefined,
+    );
+  });
+
+  it("reports no session id when none could start", async () => {
+    const withoutIo = new TangentProjectStore("project-1");
+    await expect(
+      withoutIo.startChildSession({ prompt: "x", bundleId: "b" }),
+    ).resolves.toBeUndefined();
   });
 });
 

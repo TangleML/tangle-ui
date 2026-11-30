@@ -50,6 +50,7 @@ function useProjectStore(
     askedSessionId?: string;
     userId?: string;
     tangentBaseUrl: string | null;
+    bundleId: string;
   },
 ): TangentProjectStore {
   const create = () => {
@@ -61,6 +62,7 @@ function useProjectStore(
         : undefined,
     );
     store.setTangentBaseUrl(tangentBaseUrl);
+    store.setBundleId(seed.bundleId);
     store.setDefaultSessionId(seed.defaultSessionId);
     if (seed.askedSessionId) store.selectSession(seed.askedSessionId);
     return store;
@@ -84,13 +86,14 @@ export function TangentProjectProvider({
   } = useProjectSessions(projectId);
   const ensureSharedFolderId = useProjectSharedFolder(projectId);
   const asked = readTangentSessionParam(useSearch({ strict: false }));
-  const { baseUrl } = useTangentBaseUrl(projectId);
+  const { baseUrl, bundleId } = useTangentBaseUrl(projectId);
   const queryClient = useQueryClient();
   const store = useProjectStore(projectId, {
     defaultSessionId: sessions[0]?.sessionId,
     askedSessionId: asked?.kind === "existing" ? asked.sessionId : undefined,
     userId: queryClient.getQueryData(userQueryOptions.queryKey)?.id,
     tangentBaseUrl: baseUrl,
+    bundleId,
   });
   const storage = usePipelineStorage();
   const recordSessionRun = useRecordSessionRun();
@@ -134,6 +137,10 @@ export function TangentProjectProvider({
   useEffect(() => {
     store.setDefaultSessionId(defaultSessionId);
   }, [store, defaultSessionId]);
+
+  useEffect(() => {
+    store.setBundleId(bundleId);
+  }, [store, bundleId]);
 
   const authToken = useRemoteEnvAuthToken();
   useBackfillSessionTags({

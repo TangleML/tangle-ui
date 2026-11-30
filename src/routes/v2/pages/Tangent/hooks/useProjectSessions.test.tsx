@@ -138,6 +138,51 @@ describe("useProjectSessions", () => {
     );
   });
 
+  it("reads the parent session id from resource metadata", async () => {
+    vi.mocked(projectResourcesService.listProjectResources).mockResolvedValue(
+      page([
+        sessionResource({
+          id: "r-child",
+          entityId: "sess-child",
+          metadata: { parentSessionId: "sess-parent" },
+        }),
+      ]),
+    );
+
+    const { result } = renderHook(() => useProjectSessions("p1"), {
+      wrapper: wrapperFor(makeClient()),
+    });
+
+    await waitFor(() => expect(result.current.sessions).toHaveLength(1));
+    expect(result.current.sessions[0].parentSessionId).toBe("sess-parent");
+  });
+
+  it("attachSession records the parent session id in metadata", async () => {
+    vi.mocked(projectResourcesService.listProjectResources).mockResolvedValue(
+      page([]),
+    );
+    vi.mocked(projectResourcesService.createProjectResource).mockResolvedValue(
+      sessionResource({ id: "r-created", entityId: "sess-2" }),
+    );
+
+    const { result } = renderHook(() => useProjectSessions("p1"), {
+      wrapper: wrapperFor(makeClient()),
+    });
+
+    await act(async () => {
+      await result.current.attachSession("sess-2", undefined, "sess-parent");
+    });
+
+    expect(projectResourcesService.createProjectResource).toHaveBeenCalledWith(
+      "p1",
+      {
+        entity: "agent_session",
+        entityId: "sess-2",
+        metadata: { parentSessionId: "sess-parent" },
+      },
+    );
+  });
+
   it("detachSession deletes the resource by id", async () => {
     vi.mocked(projectResourcesService.listProjectResources).mockResolvedValue(
       page([]),

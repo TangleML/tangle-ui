@@ -43,6 +43,7 @@ import { getErrorMessage } from "@/utils/string";
 
 export const CHAT_TAB_VALUE = "chat";
 
+/** A chat tab beside the active session's Prime chat, for one of its sub-agents. */
 export interface AgentTab {
   id: string;
   title: string;
@@ -83,7 +84,11 @@ export interface TangentSessionIo {
     options: NewSessionOptions,
   ) => Promise<{ sessionId: string }>;
   ensureSharedFolderId: () => Promise<string | undefined>;
-  attachSession: (sessionId: string, name?: string) => Promise<{ id: string }>;
+  attachSession: (
+    sessionId: string,
+    name?: string,
+    parentSessionId?: string,
+  ) => Promise<{ id: string }>;
   detachSession: (resourceId: string) => Promise<void>;
   nameSessionIfUnnamed: (sessionId: string, prompt: string) => Promise<void>;
   notify: (message: string, type: "error") => void;
@@ -100,6 +105,8 @@ export interface StartSessionOptions {
   name?: string;
   model?: string;
   thinkingDepth?: ThinkingLevel;
+  bundleId?: string;
+  parentSessionId?: string;
 }
 
 export interface OpenTargetOptions {
@@ -129,6 +136,7 @@ export class TangentProjectStore {
 
   @observable.ref accessor openTabs: OpenTabs;
   @observable accessor tangentBaseUrl: string | null = null;
+  @observable accessor bundleId: string = TANGENT_BUNDLE_ID;
   @observable.shallow accessor chatBySession = new Map<string, ChatSlice>();
 
   // Live tab wiring is intentionally non-observable: it's registered/read by the
@@ -159,6 +167,10 @@ export class TangentProjectStore {
 
   @action setTangentBaseUrl(baseUrl: string | null) {
     this.tangentBaseUrl = baseUrl;
+  }
+
+  @action setBundleId(bundleId: string) {
+    this.bundleId = bundleId;
   }
 
   @action setSessionIo(io: TangentSessionIo) {
@@ -229,6 +241,69 @@ export class TangentProjectStore {
     void this.#io?.nameSessionIfUnnamed(sessionId, content);
   }
 
+  async #createAttachedSession(
+    io: TangentSessionIo,
+    options?: StartSessionOptions,
+  ): Promise<string> {
+    // An empty prompt makes the embed skip the opening turn, so the human
+    // types the first message; a non-empty one runs it immediately.
+    const prompt = options?.prompt ?? "";
+    const bundleId = options?.bundleId ?? this.bundleId;
+    const rootConfig = rootConfigSeed(this.projectId);
+    const folderId = await io.ensureSharedFolderId();
+    const sharedMemory = folderId
+      ? projectSharedMemorySeed(folderId)
+      : undefined;
+    const sessionOptions = (
+      shared: typeof sharedMemory,
+    ): NewSessionOptions => ({
+      name: options?.name ?? "New Tangent session",
+      resources: [
+        {
+          kind: "memory",
+          scope: "session",
+          content: sessionMemorySeed(this.projectId, io.projectInstructions, {
+            hasSharedFolder: shared !== undefined,
+          }),
+        },
+        rootConfig.resource,
+        ...(shared ? [shared.resource] : []),
+      ],
+      // tangle-deploy and the bundle's submit tool write this as the run's
+      // source; unset, the Tangent skill falls back to `tangent`.
+      env: { ...rootConfig.env, TANGLE_DEPLOY_SOURCE: TANGENT_UI_RUN_SOURCE },
+      model: options?.model,
+      thinkingDepth: options?.thinkingDepth,
+      tags: [projectSelector(this.projectId)],
+      memory: shared?.memory ?? BUNDLE_KNOWLEDGE_BINDING,
+    });
+    const { sessionId } = await io
+      .newSession(prompt, bundleId, sessionOptions(sharedMemory))
+      .catch((error: unknown) => {
+        if (!sharedMemory) throw error;
+        // The stored folder id may be unknown to this Tangent server (base
+        // URL changed, data reset, bad PATCH). Re-reading it would fail the
+        // same way on every start, so the session goes without the folder.
+        console.error(
+          "Failed to start a session with the project's shared folder; retrying without it",
+          error,
+        );
+        return io.newSession(prompt, bundleId, sessionOptions(undefined));
+      });
+    const resource = await io.attachSession(
+      sessionId,
+      options?.name,
+      options?.parentSessionId,
+    );
+    runInAction(() => {
+      this.#freshSessions.set(sessionId, resource.id);
+    });
+    if (prompt.trim()) {
+      this.#sessionsWithPrompt.add(sessionId);
+    }
+    return sessionId;
+  }
+
   async startSession(options?: StartSessionOptions): Promise<boolean> {
     if (this.isStartingSession) return false;
     const io = this.#io;
@@ -238,62 +313,10 @@ export class TangentProjectStore {
       this.isStartingSession = true;
     });
     try {
-      // An empty prompt makes the embed skip the opening turn, so the human
-      // types the first message; a non-empty one runs it immediately.
-      const prompt = options?.prompt ?? "";
-      const rootConfig = rootConfigSeed(this.projectId);
-      const folderId = await io.ensureSharedFolderId();
-      const sharedMemory = folderId
-        ? projectSharedMemorySeed(folderId)
-        : undefined;
-      const sessionOptions = (
-        shared: typeof sharedMemory,
-      ): NewSessionOptions => ({
-        name: options?.name ?? "New Tangent session",
-        resources: [
-          {
-            kind: "memory",
-            scope: "session",
-            content: sessionMemorySeed(this.projectId, io.projectInstructions, {
-              hasSharedFolder: shared !== undefined,
-            }),
-          },
-          rootConfig.resource,
-          ...(shared ? [shared.resource] : []),
-        ],
-        // tangle-deploy and the bundle's submit tool write this as the run's
-        // source; unset, the Tangent skill falls back to `tangent`.
-        env: { ...rootConfig.env, TANGLE_DEPLOY_SOURCE: TANGENT_UI_RUN_SOURCE },
-        model: options?.model,
-        thinkingDepth: options?.thinkingDepth,
-        tags: [projectSelector(this.projectId)],
-        memory: shared?.memory ?? BUNDLE_KNOWLEDGE_BINDING,
-      });
-      const { sessionId } = await io
-        .newSession(prompt, TANGENT_BUNDLE_ID, sessionOptions(sharedMemory))
-        .catch((error: unknown) => {
-          if (!sharedMemory) throw error;
-          // The stored folder id may be unknown to this Tangent server (base
-          // URL changed, data reset, bad PATCH). Re-reading it would fail the
-          // same way on every start, so the session goes without the folder.
-          console.error(
-            "Failed to start a session with the project's shared folder; retrying without it",
-            error,
-          );
-          return io.newSession(
-            prompt,
-            TANGENT_BUNDLE_ID,
-            sessionOptions(undefined),
-          );
-        });
-      const resource = await io.attachSession(sessionId, options?.name);
+      const sessionId = await this.#createAttachedSession(io, options);
       runInAction(() => {
-        this.#freshSessions.set(sessionId, resource.id);
         this.selectedSessionId = sessionId;
       });
-      if (prompt.trim()) {
-        this.#sessionsWithPrompt.add(sessionId);
-      }
       if (previous && previous !== sessionId) {
         await this.discardEmptySession(previous);
       }
@@ -301,6 +324,43 @@ export class TangentProjectStore {
     } catch (error) {
       io.notify(getErrorMessage(error), "error");
       return false;
+    } finally {
+      runInAction(() => {
+        this.isStartingSession = false;
+      });
+    }
+  }
+
+  /**
+   * Boots a delegated bundle session as a child of the session the dispatcher
+   * is running in, recording that parent on the child so it nests under it in
+   * the sidebar. The active chat stays on the parent rather than switching to
+   * the child. Returns the new session id, or undefined if it couldn't start.
+   */
+  async startChildSession(
+    options: StartSessionOptions,
+  ): Promise<string | undefined> {
+    if (this.isStartingSession) return undefined;
+    const io = this.#io;
+    if (!io) return undefined;
+    const hostSessionId = this.activeSessionId;
+    runInAction(() => {
+      this.isStartingSession = true;
+    });
+    try {
+      const sessionId = await this.#createAttachedSession(io, {
+        ...options,
+        parentSessionId: hostSessionId,
+      });
+      if (!hostSessionId) {
+        runInAction(() => {
+          this.selectedSessionId = sessionId;
+        });
+      }
+      return sessionId;
+    } catch (error) {
+      io.notify(getErrorMessage(error), "error");
+      return undefined;
     } finally {
       runInAction(() => {
         this.isStartingSession = false;

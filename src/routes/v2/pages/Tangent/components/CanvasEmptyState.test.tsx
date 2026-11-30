@@ -13,6 +13,10 @@ vi.mock("@/routes/v2/pages/Tangent/context/TangentProjectContext", () => ({
   useTangentProject: () => ({ projectId: "project-1", openWorkareaTarget }),
 }));
 
+vi.mock("@/routes/v2/pages/Tangent/components/StudioEmbedProvider", () => ({
+  useStudioEmbed: () => ({ enabled: false, ready: false }),
+}));
+
 vi.mock("@/routes/v2/pages/Tangent/hooks/useProjectResourceItems", () => ({
   useProjectResourceItems: vi.fn(),
 }));

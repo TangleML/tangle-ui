@@ -1,4 +1,13 @@
-export type WorkareaViewKindName = "artifact" | "document" | "pipeline" | "run";
+export type WorkareaViewKindName =
+  | "artifact"
+  | "document"
+  | "pipeline"
+  | "run"
+  | "agentic-workflow"
+  | "studio-run"
+  | "studio-run-list"
+  | "studio-reactor"
+  | "studio-reactor-list";
 
 type IdentityKey = "id" | "name" | "remote" | "draft";
 
@@ -14,7 +23,15 @@ export type WorkareaIdentity = `${IdentityKey}/${string}`;
  * project page has to read them too.
  */
 export type WorkareaTarget =
-  ArtifactTarget | DocumentTarget | PipelineTarget | RunTarget;
+  | ArtifactTarget
+  | DocumentTarget
+  | PipelineTarget
+  | RunTarget
+  | AgenticWorkflowTarget
+  | StudioRunTarget
+  | StudioRunListTarget
+  | StudioReactorTarget
+  | StudioReactorListTarget;
 
 export interface ArtifactTarget {
   type: "artifact";
@@ -37,6 +54,37 @@ export interface RunTarget {
   identity: `id/${string}`;
 }
 
+/**
+ * Tangle Studio agentic-workflow surfaces, deliberately a family apart from the
+ * native `pipeline` / `run` kinds above: an agentic workflow and its run are
+ * Studio's own, not Tangle executions, so they never share helpers or
+ * identities.
+ */
+interface AgenticWorkflowTarget {
+  type: "agentic-workflow";
+  identity: `id/${string}`;
+}
+
+interface StudioRunTarget {
+  type: "studio-run";
+  identity: `id/${string}`;
+}
+
+interface StudioRunListTarget {
+  type: "studio-run-list";
+  identity: `id/${string}`;
+}
+
+interface StudioReactorTarget {
+  type: "studio-reactor";
+  identity: `id/${string}`;
+}
+
+interface StudioReactorListTarget {
+  type: "studio-reactor-list";
+  identity: `id/${string}`;
+}
+
 export type WorkareaTargetString =
   `${WorkareaViewKindName}://${WorkareaIdentity}`;
 
@@ -45,6 +93,11 @@ const WORKAREA_VIEW_KIND_NAMES: readonly WorkareaViewKindName[] = [
   "document",
   "pipeline",
   "run",
+  "agentic-workflow",
+  "studio-run",
+  "studio-run-list",
+  "studio-reactor",
+  "studio-reactor-list",
 ];
 
 const IDENTITY_KEYS_BY_TYPE: Record<
@@ -55,6 +108,11 @@ const IDENTITY_KEYS_BY_TYPE: Record<
   document: ["id"],
   pipeline: ["id", "name", "remote", "draft"],
   run: ["id"],
+  "agentic-workflow": ["id"],
+  "studio-run": ["id"],
+  "studio-run-list": ["id"],
+  "studio-reactor": ["id"],
+  "studio-reactor-list": ["id"],
 };
 
 const TARGET_SEPARATOR = "://";

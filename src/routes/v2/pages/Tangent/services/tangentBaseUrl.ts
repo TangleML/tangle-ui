@@ -1,4 +1,7 @@
-import { DEV_TANGENT_BASE_URL } from "@/routes/v2/pages/Tangent/constants";
+import {
+  DEV_TANGENT_BASE_URL,
+  TANGENT_BUNDLE_ID,
+} from "@/routes/v2/pages/Tangent/constants";
 import { isRecord } from "@/utils/typeGuards";
 
 export interface TangentBaseUrlResolution {
@@ -72,4 +75,19 @@ export function resolveTangentBaseUrl(
   }
 
   return { baseUrl: normalized, localAddress: null };
+}
+
+/**
+ * The agent bundle that backs sessions started in a workspace. Defaults to
+ * {@link TANGENT_BUNDLE_ID} so a workspace that doesn't name one keeps the
+ * standard Tangle bundle.
+ */
+export function resolveTangentBundleId(
+  metadata: Record<string, unknown> | null | undefined,
+): string {
+  if (!isRecord(metadata)) return TANGENT_BUNDLE_ID;
+  const { tangentBundleId } = metadata;
+  if (typeof tangentBundleId !== "string") return TANGENT_BUNDLE_ID;
+  const trimmed = tangentBundleId.trim();
+  return trimmed.length > 0 ? trimmed : TANGENT_BUNDLE_ID;
 }
