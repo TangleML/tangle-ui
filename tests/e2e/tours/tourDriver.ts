@@ -745,7 +745,11 @@ async function performInteraction(
       const input = row.getByTestId("argument-input");
       await expect(input).toBeVisible();
       await input.click();
-      await input.fill(step.targetArgumentValue ?? "tips");
+      const currentValue = await input.inputValue();
+      const typedValue = step.targetArgumentValue ?? "tips";
+      await input.fill(
+        currentValue ? `${currentValue} ${typedValue}` : typedValue,
+      );
       await input.blur();
       break;
     }

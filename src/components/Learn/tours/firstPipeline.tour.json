@@ -284,6 +284,7 @@
       "stepInteraction": true,
       "interaction": "set-argument",
       "targetArgumentName": "label_column_name",
+      "targetArgumentValue": "tips",
       "targetTaskName": "Xgboost predict on CSV",
       "requiresTaskSelected": "Xgboost predict on CSV"
     },
@@ -306,7 +307,7 @@
       "stepInteraction": true,
       "interaction": "set-argument",
       "targetArgumentName": "Where",
-      "targetArgumentValue": "tips IS NOT NULL",
+      "targetArgumentValue": "AND tips IS NOT NULL",
       "targetTaskName": "Chicago Taxi Trips dataset",
       "requiresTaskSelected": "Chicago Taxi Trips dataset"
     },
