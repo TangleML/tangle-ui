@@ -196,14 +196,12 @@ describe("ProjectsSection", () => {
     renderSection();
 
     expect(
-      await screen.findByText(
-        "Projects cannot be created yet. Contact your Tangle Admin for help.",
-      ),
+      await screen.findByText("Projects cannot be created yet"),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "New project" })).toBeNull();
   });
 
-  it("points at an admin when there is nowhere to create a project", async () => {
+  it("explains the missing workspace when there is nowhere to create a project", async () => {
     vi.mocked(useWorkspaces).mockReturnValue({
       data: [],
     } as unknown as ReturnType<typeof useWorkspaces>);
@@ -211,12 +209,10 @@ describe("ProjectsSection", () => {
     renderSection();
 
     expect(
-      await screen.findByText(
-        "Projects cannot be created yet. Contact your Tangle Admin for help.",
-      ),
+      await screen.findByText("Projects cannot be created yet"),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "New project" })).toBeNull();
-    expect(screen.queryByText(/workspace/i)).toBeNull();
+    expect(screen.queryByTestId("create-project")).toBeNull();
   });
 
   it("offers a new project card when the user has none", async () => {

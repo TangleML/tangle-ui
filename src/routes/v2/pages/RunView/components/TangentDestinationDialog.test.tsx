@@ -16,6 +16,10 @@ vi.mock("@/services/projects/useWorkspaces", () => ({
   useWorkspaces: vi.fn(),
 }));
 
+vi.mock("@/providers/BackendProvider", () => ({
+  useBackend: () => ({ backendUrl: "http://localhost:8000" }),
+}));
+
 const onChoose = vi.fn();
 const onDismiss = vi.fn();
 
