@@ -7,7 +7,11 @@ import {
 } from "@/components/shared/Dialogs/RenameDialog";
 import { Button } from "@/components/ui/button";
 import { BlockStack } from "@/components/ui/layout";
-import { ListItem, type ListItemFlair } from "@/components/ui/list-item";
+import {
+  ListItem,
+  type ListItemAction,
+  type ListItemFlair,
+} from "@/components/ui/list-item";
 import { Text } from "@/components/ui/typography";
 import useToastNotification from "@/hooks/useToastNotification";
 import { useAnalytics } from "@/providers/AnalyticsProvider";
@@ -27,6 +31,10 @@ import type {
   SessionRunState,
   SessionRunStates,
 } from "@/routes/v2/pages/Tangent/hooks/useSessionRunStates";
+import {
+  canUseDevCollaborator,
+  openDevCollaboratorTab,
+} from "@/routes/v2/pages/Tangent/services/devCollaborator";
 import { useOptionalWindowContext } from "@/routes/v2/shared/windows/ContentWindowStateContext";
 import { sessionLabelsById } from "@/services/projects/sessionLabel";
 import { formatRelativeTime } from "@/utils/date";
@@ -139,6 +147,11 @@ export const ProjectSessionList = observer(function ProjectSessionList({
               selected={session.sessionId === activeSessionId}
               onOpen={() => openSession(session.sessionId)}
               onRename={() => void rename(session)}
+              onOpenCollaborator={
+                isProjectInView && canUseDevCollaborator(store.tangentBaseUrl)
+                  ? () => openDevCollaboratorTab(session.sessionId)
+                  : undefined
+              }
             />
           );
         })}
@@ -173,6 +186,7 @@ function SessionRow({
   selected,
   onOpen,
   onRename,
+  onOpenCollaborator,
 }: {
   label: string;
   createdAt: Date;
@@ -180,7 +194,22 @@ function SessionRow({
   selected: boolean;
   onOpen: () => void;
   onRename: () => void;
+  onOpenCollaborator?: () => void;
 }) {
+  const actions: ListItemAction[] = [
+    {
+      icon: "Pencil",
+      label: `Rename ${label}`,
+      onClick: onRename,
+      tracking: tracking("projects.rename_session_open"),
+    },
+  ];
+  if (onOpenCollaborator)
+    actions.push({
+      icon: "UserPlus",
+      label: "Open as test collaborator",
+      onClick: onOpenCollaborator,
+    });
   return (
     <ListItem
       title={label}
@@ -195,14 +224,7 @@ function SessionRow({
       selected={selected}
       onOpen={onOpen}
       tracking={tracking("projects.open_session")}
-      actions={[
-        {
-          icon: "Pencil",
-          label: `Rename ${label}`,
-          onClick: onRename,
-          tracking: tracking("projects.rename_session_open"),
-        },
-      ]}
+      actions={actions}
     />
   );
 }

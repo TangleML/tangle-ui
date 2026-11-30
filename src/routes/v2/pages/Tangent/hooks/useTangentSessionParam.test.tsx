@@ -1,6 +1,7 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import * as devCollaborator from "@/routes/v2/pages/Tangent/services/devCollaborator";
 import type { TangentProjectStore } from "@/routes/v2/pages/Tangent/store/TangentProjectStore";
 
 import { useTangentSessionParam } from "./useTangentSessionParam";
@@ -48,6 +49,28 @@ describe("useTangentSessionParam", () => {
     expect(rewrite({ session: "sess-a", other: "kept" })).toEqual({
       other: "kept",
     });
+  });
+
+  it("keeps a test tab's selected chat in its link across refreshes", () => {
+    const guest = vi
+      .spyOn(devCollaborator, "devCollaboratorToken")
+      .mockReturnValue("guest");
+    try {
+      search = { session: "first" };
+      const store = {
+        ...makeStore(),
+        activeSessionId: "second",
+      } as TangentProjectStore;
+      renderHook(() => useTangentSessionParam(store));
+      const { search: rewrite, replace } = navigate.mock.calls[0][0];
+      expect(replace).toBe(true);
+      expect(rewrite({ session: "first", other: "kept" })).toEqual({
+        session: "second",
+        other: "kept",
+      });
+    } finally {
+      guest.mockRestore();
+    }
   });
 
   it("acts once however often it re-renders", () => {

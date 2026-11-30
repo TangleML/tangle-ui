@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/utils/user");
 
 import { createUnsignedJwt } from "@/routes/v2/pages/Tangent/services/createUnsignedJwt";
+import * as devCollaborator from "@/routes/v2/pages/Tangent/services/devCollaborator";
 import { getUserDetails } from "@/utils/user";
 
 import { useTangentEmbedToken } from "./useTangentEmbedToken";
@@ -32,6 +33,22 @@ beforeEach(() => {
 });
 
 describe("useTangentEmbedToken", () => {
+  it("gives the embed its local guest credential, even for a same-origin instance", async () => {
+    const local = location.origin;
+    const token = vi
+      .spyOn(devCollaborator, "devCollaboratorToken")
+      .mockImplementation((baseUrl) =>
+        baseUrl === local ? "guest" : undefined,
+      );
+    try {
+      const { result } = renderToken(local);
+      await expect(result.current?.()).resolves.toBe("guest");
+      expect(getUserDetails).not.toHaveBeenCalled();
+    } finally {
+      token.mockRestore();
+    }
+  });
+
   it("has no getter without a url", () => {
     const { result } = renderToken(null);
 
