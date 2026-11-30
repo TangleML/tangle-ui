@@ -171,6 +171,36 @@ function optionalResourceUri(args: unknown): string | undefined {
   return args.resourceUri.trim();
 }
 
+// The session server reports an unknown handle only as prose, with no error
+// code, so these are its exact messages for a uri it cannot resolve.
+const UNRESOLVED_SESSION_RESOURCE_ERRORS = new Set([
+  "Resource not found.",
+  "Resource uri is outside the session.",
+]);
+
+async function readPipelineResource(
+  deps: WorkareaToolDeps,
+  resourceUri: string,
+): Promise<string> {
+  try {
+    return await deps.readSessionResource(resourceUri);
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      UNRESOLVED_SESSION_RESOURCE_ERRORS.has(error.message)
+    ) {
+      throw new Error(
+        `\`${resourceUri}\` is not a resource in this session ` +
+          `(${error.message}). \`resourceUri\` only takes the \`uri\` of a ` +
+          "resource shared into the session, not a path on your own disk. " +
+          "To import a file you have, pass its contents as `yaml` instead.",
+        { cause: error },
+      );
+    }
+    throw error;
+  }
+}
+
 function optionalRunId(args: unknown): string | undefined {
   if (!isRecord(args) || !("runId" in args)) return undefined;
   if (typeof args.runId !== "string" || args.runId.trim().length === 0) {
@@ -296,6 +326,7 @@ export function createWorkareaRemoteTools(
         "canvas editing tools only exist once a pipeline tab is open. `name` is " +
         "optional. With remote storage, the empty draft is saved and attached " +
         "to the project on its first edit. " +
+        "It cannot import existing YAML; use import_pipeline for that. " +
         "Returns the tab summary plus the pipeline `name` and its " +
         "`target`, including the `environmentId` and " +
         "`ready` flag for that tab's sub-agent host, so a spawn can follow " +
@@ -327,10 +358,13 @@ export function createWorkareaRemoteTools(
     import_pipeline: {
       description:
         "Import a complete pipeline and open it in the Dynamic Workarea, rather " +
-        "than rebuilding it node by node. Give it either `resourceUri` — the " +
-        "handle of a Tangent session resource holding the pipeline YAML, which " +
-        "is how you bring in a pipeline another agent contributed — or inline " +
-        "`yaml`. The content must be a graph pipeline spec. `name` is optional " +
+        "than rebuilding it node by node. Give it exactly one of: `yaml` — the " +
+        "pipeline YAML text itself, which is how you import a file on your own " +
+        "disk (read the file and pass its contents, not its path) — or " +
+        "`resourceUri` — the `uri` of a Tangent session resource, a file shared " +
+        "into this session such as a pipeline another agent contributed. " +
+        "`resourceUri` is not a file path: a path on your own disk does not " +
+        "resolve. The content must be a graph pipeline spec. `name` is optional " +
         "and is made unique if it is already taken; otherwise the name from the " +
         "YAML is used. The pipeline is attached to the project automatically " +
         "(it shows up in Resources). Returns the tab summary plus the pipeline " +
@@ -343,12 +377,12 @@ export function createWorkareaRemoteTools(
           resourceUri: {
             type: "string",
             description:
-              "Handle of a session resource holding the pipeline YAML (its `uri`, e.g. `uploads/pipeline.yaml`). Preferred for content contributed to the session.",
+              "The `uri` of a resource shared into this Tangent session, exactly as the session lists it. Not a path on your own disk: to import a file you have, pass its contents as `yaml` instead.",
           },
           yaml: {
             type: "string",
             description:
-              "Inline pipeline YAML content, as an alternative to `resourceUri`.",
+              "The pipeline YAML text itself. To import a file from your own disk, read it and pass its contents here, not its path.",
           },
           name: {
             type: "string",
@@ -366,12 +400,14 @@ export function createWorkareaRemoteTools(
         const deps = getDeps();
         let pipelineYaml: string;
         if (resourceUri) {
-          pipelineYaml = await deps.readSessionResource(resourceUri);
+          pipelineYaml = await readPipelineResource(deps, resourceUri);
         } else if (inlineYaml) {
           pipelineYaml = inlineYaml;
         } else {
           throw new Error(
-            "Provide a `resourceUri` to a session resource, or inline `yaml`.",
+            "Provide the pipeline YAML text as `yaml` (to import a file on " +
+              "your own disk, read it and pass its contents), or the `uri` " +
+              "of a resource shared into this session as `resourceUri`.",
           );
         }
         const { pipelineName, fileId } = await deps.importPipeline(

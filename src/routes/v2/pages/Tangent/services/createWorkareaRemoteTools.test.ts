@@ -479,7 +479,7 @@ describe("createWorkareaRemoteTools", () => {
     );
 
     await expect(tools.import_pipeline.execute({})).rejects.toThrow(
-      /resourceUri/,
+      /`yaml`.*read it and pass its contents.*`resourceUri`/,
     );
     await expect(
       tools.import_pipeline.execute({ yaml: "   " }),
@@ -492,6 +492,47 @@ describe("createWorkareaRemoteTools", () => {
     ).rejects.toThrow(/not both/);
     expect(importPipeline).not.toHaveBeenCalled();
     expect(readSessionResource).not.toHaveBeenCalled();
+  });
+
+  it.each(["Resource uri is outside the session.", "Resource not found."])(
+    "import_pipeline explains that a handle the session rejects with %j is not a session resource",
+    async (serverMessage) => {
+      const importPipeline = vi.fn();
+      const tools = createWorkareaRemoteTools(() =>
+        makeDeps({
+          importPipeline,
+          readSessionResource: vi
+            .fn()
+            .mockRejectedValue(new Error(serverMessage)),
+        }),
+      );
+
+      const result = tools.import_pipeline.execute({
+        resourceUri: "project/pipelines/hello_world.yaml",
+      });
+
+      await expect(result).rejects.toThrow(
+        "`project/pipelines/hello_world.yaml` is not a resource in this session",
+      );
+      await expect(result).rejects.toThrow(serverMessage);
+      await expect(result).rejects.toThrow(
+        /not a path on your own disk.*pass its contents as `yaml`/,
+      );
+      expect(importPipeline).not.toHaveBeenCalled();
+    },
+  );
+
+  it("import_pipeline passes other resource read failures through unchanged", async () => {
+    const failure = new Error(
+      "The session environment is not connected, so its resources cannot be read yet.",
+    );
+    const tools = createWorkareaRemoteTools(() =>
+      makeDeps({ readSessionResource: vi.fn().mockRejectedValue(failure) }),
+    );
+
+    await expect(
+      tools.import_pipeline.execute({ resourceUri: "uploads/pipeline.yaml" }),
+    ).rejects.toBe(failure);
   });
 
   it("clone_pipeline clones the resolved run tab and returns the new pipeline target", async () => {
