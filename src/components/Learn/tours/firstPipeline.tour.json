@@ -220,7 +220,7 @@
         "[data-tour=\"editor-canvas\"]",
         "[data-window-id=\"context-panel\"]"
       ],
-      "content": "Last thing: there's one required argument on the training step.\n\n**Click the Train XGBoost task** to select it. Its details will appear in the **Task Properties** panel on the right.",
+      "content": "Now let's set a few arguments, starting with the one the training step requires.\n\n**Click the Train XGBoost task** to select it. Its details will appear in the **Task Properties** panel on the right.",
       "position": [16, 80],
       "stepInteraction": true,
       "interaction": "select-task",
@@ -264,6 +264,51 @@
       "interaction": "set-argument",
       "targetArgumentName": "label_column_name",
       "requiresTaskSelected": "Train XGBoost model on CSV"
+    },
+    {
+      "selector": "[data-argument-name=\"label_column_name\"]",
+      "highlightedSelectors": ["[data-argument-name=\"label_column_name\"]"],
+      "mutationObservables": [
+        "[data-window-id=\"context-panel\"]",
+        "[data-dock-window-content=\"context-panel\"]",
+        "[data-argument-name=\"label_column_name\"]"
+      ],
+      "resizeObservables": [
+        "[data-window-id=\"context-panel\"]",
+        "[data-dock-window-content=\"context-panel\"]",
+        "[data-argument-name=\"label_column_name\"]"
+      ],
+      "targetWindowId": "context-panel",
+      "content": "The predict task has a `label_column_name` argument too. Type **tips** here as well, so the predictor leaves that column out of the data it predicts from.",
+      "position": "left",
+      "stepInteraction": true,
+      "interaction": "set-argument",
+      "targetArgumentName": "label_column_name",
+      "targetTaskName": "Xgboost predict on CSV",
+      "requiresTaskSelected": "Xgboost predict on CSV"
+    },
+    {
+      "selector": "[data-argument-name=\"Where\"]",
+      "highlightedSelectors": ["[data-argument-name=\"Where\"]"],
+      "mutationObservables": [
+        "[data-window-id=\"context-panel\"]",
+        "[data-dock-window-content=\"context-panel\"]",
+        "[data-argument-name=\"Where\"]"
+      ],
+      "resizeObservables": [
+        "[data-window-id=\"context-panel\"]",
+        "[data-dock-window-content=\"context-panel\"]",
+        "[data-argument-name=\"Where\"]"
+      ],
+      "targetWindowId": "context-panel",
+      "content": "Some taxi trips have no recorded tip, and XGBoost can't train on a row with a missing label.\n\nThe dataset's `Where` argument filters the rows it returns. Add **AND tips IS NOT NULL** to the end of its value so every row has a tip to learn from.",
+      "position": "left",
+      "stepInteraction": true,
+      "interaction": "set-argument",
+      "targetArgumentName": "Where",
+      "targetArgumentValue": "tips IS NOT NULL",
+      "targetTaskName": "Chicago Taxi Trips dataset",
+      "requiresTaskSelected": "Chicago Taxi Trips dataset"
     },
     {
       "selector": "[data-dock-window=\"runs-and-submission\"]",

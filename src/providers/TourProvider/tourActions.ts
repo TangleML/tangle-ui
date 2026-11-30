@@ -42,6 +42,7 @@ export interface TourAction {
   targetFolderName?: string;
   targetSearchTerm?: string;
   targetArgumentName?: string;
+  targetArgumentValue?: string;
   targetMinCount?: number;
   targetEdge?: TourActionEdge;
 }

@@ -156,6 +156,11 @@ function handleSetArgument(ctx: TourInteractionContext): () => void {
   if (!targetArgumentName) return stopFollow;
 
   const targetTaskName = step.targetTaskName?.toLowerCase();
+  const targetValue = step.targetArgumentValue?.toLowerCase();
+  const isExpectedValue = (value: string) =>
+    targetValue
+      ? value.toLowerCase().includes(targetValue)
+      : value.trim() !== "";
   const hasArgumentValue = () => {
     const spec = navigation.activeSpec;
     if (!spec) return false;
@@ -167,7 +172,7 @@ function handleSetArgument(ctx: TourInteractionContext): () => void {
         (arg) =>
           arg.name === targetArgumentName &&
           typeof arg.value === "string" &&
-          arg.value.trim() !== "",
+          isExpectedValue(arg.value),
       );
     });
   };

@@ -156,6 +156,7 @@ type TourStepDef = Pick<
   | "targetFolderName"
   | "targetSearchTerm"
   | "targetArgumentName"
+  | "targetArgumentValue"
   | "targetWindowId"
   | "targetWindowName"
   | "targetMinCount"
@@ -166,10 +167,6 @@ type TourStepDef = Pick<
   position?: unknown;
   stepInteraction?: boolean;
   highlightedSelectors?: string[];
-  // Test-only: the value the driver types for a `set-argument` step. Not part
-  // of the app's TourStep — tours that need a specific value set it in their
-  // JSON; otherwise the driver falls back to a default.
-  targetArgumentValue?: string;
 };
 
 export type TourDef = Pick<TourDefinition, "id" | "displayName"> & {

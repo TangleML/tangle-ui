@@ -1,3 +1,4 @@
+import { observable, runInAction } from "mobx";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { TourStep } from "@/components/Learn/tours/registry";
@@ -103,6 +104,27 @@ describe("handleSetArgument", () => {
     );
     INTERACTION_HANDLERS["set-argument"](ctx);
     expect(complete).not.toHaveBeenCalled();
+  });
+
+  it("waits for the requested value when the argument already has a default", () => {
+    const where = observable({ name: "Where", value: 'year >= "2019"' });
+    const spec = { tasks: [{ name: "dataset", arguments: [where] }] };
+    const { ctx, complete } = makeCtx(
+      {
+        interaction: "set-argument",
+        targetArgumentName: "Where",
+        targetArgumentValue: "tips IS NOT NULL",
+      },
+      { navigation: { activeSpec: spec } },
+    );
+    const cleanup = INTERACTION_HANDLERS["set-argument"](ctx);
+    expect(complete).not.toHaveBeenCalled();
+
+    runInAction(() => {
+      where.value = 'year >= "2019" and tips is not null';
+    });
+    expect(complete).toHaveBeenCalledTimes(1);
+    cleanup();
   });
 });
 
