@@ -13,12 +13,23 @@ import {
   useProjectResources,
   useUpdateProjectResource,
 } from "@/services/projects/useProjectResources";
+import { isRecord } from "@/utils/typeGuards";
 
 export interface ProjectSession {
   resourceId: string;
   sessionId: string;
   name: string | null;
   createdAt: Date;
+  parentSessionId?: string;
+}
+
+function parentSessionIdOf(
+  metadata: Record<string, unknown> | null,
+): string | undefined {
+  const value = isRecord(metadata) ? metadata.parentSessionId : undefined;
+  return typeof value === "string" && value.trim().length > 0
+    ? value
+    : undefined;
 }
 
 export const SESSION_RESOURCES: ListProjectResourcesParams = {
@@ -37,6 +48,7 @@ export function sessionsOf(
               sessionId: resource.entityId,
               name: resource.name,
               createdAt: resource.createdAt,
+              parentSessionId: parentSessionIdOf(resource.metadata),
             },
           ]
         : [],
@@ -61,11 +73,13 @@ export function useProjectSessions(projectId: string) {
   function attachSession(
     sessionId: string,
     name?: string,
+    parentSessionId?: string,
   ): Promise<ProjectResource> {
     return createResource.mutateAsync({
       entity: "agent_session",
       entityId: sessionId,
       name,
+      metadata: parentSessionId ? { parentSessionId } : undefined,
     });
   }
 

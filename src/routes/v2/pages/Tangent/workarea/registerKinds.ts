@@ -6,3 +6,4 @@ import "./artifactKind";
 import "./documentKind";
 import "./pipelineKind";
 import "./runKind";
+import "./studioKinds";

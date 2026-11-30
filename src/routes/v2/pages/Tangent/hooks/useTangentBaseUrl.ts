@@ -1,10 +1,15 @@
-import { resolveTangentBaseUrl } from "@/routes/v2/pages/Tangent/services/tangentBaseUrl";
+import { TANGENT_BUNDLE_ID } from "@/routes/v2/pages/Tangent/constants";
+import {
+  resolveTangentBaseUrl,
+  resolveTangentBundleId,
+} from "@/routes/v2/pages/Tangent/services/tangentBaseUrl";
 import { useProject } from "@/services/projects/useProjects";
 import { useWorkspace } from "@/services/projects/useWorkspaces";
 
 interface TangentBaseUrl {
   baseUrl: string | null;
   localAddress: string | null;
+  bundleId: string;
   isLoading: boolean;
   isError: boolean;
 }
@@ -33,6 +38,9 @@ export function useTangentBaseUrl(projectId: string): TangentBaseUrl {
   return {
     baseUrl: resolution?.baseUrl ?? null,
     localAddress: resolution?.localAddress ?? null,
+    bundleId: workspace
+      ? resolveTangentBundleId(workspace.metadata)
+      : TANGENT_BUNDLE_ID,
     isLoading: isProjectLoading || isWorkspaceLoading,
     isError: isProjectError || isWorkspaceError,
   };

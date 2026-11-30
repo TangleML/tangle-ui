@@ -17,6 +17,7 @@ import { SharedStoreProvider } from "@/routes/v2/shared/store/SharedStoreContext
 import { useProject } from "@/services/projects/useProjects";
 
 import { ProjectHeader } from "./components/ProjectHeader";
+import { StudioEmbedProvider } from "./components/StudioEmbedProvider";
 import { TangentProjectWorkspace } from "./components/TangentProjectWorkspace";
 import { TangentUnreachable } from "./components/TangentUnreachable";
 import { TangentProjectProvider } from "./context/TangentProjectContext";
@@ -156,7 +157,9 @@ function TangentProjectPageContent({ projectId }: { projectId: string }) {
         <SharedStoreProvider>
           <TangentProjectProvider projectId={projectId}>
             <DialogProvider>
-              <TangentProjectWorkspace />
+              <StudioEmbedProvider projectId={projectId}>
+                <TangentProjectWorkspace />
+              </StudioEmbedProvider>
             </DialogProvider>
           </TangentProjectProvider>
         </SharedStoreProvider>

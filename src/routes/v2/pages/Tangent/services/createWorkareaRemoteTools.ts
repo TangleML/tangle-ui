@@ -212,12 +212,27 @@ function resolveRunId(deps: WorkareaToolDeps, explicit?: string): string {
   );
 }
 
-const TARGET_DESCRIPTION =
+const BASE_TARGET_DESCRIPTION =
   "A `type://identity` target: `artifact://id/<url>` for a file's address " +
   "in one of this project's chats, as `list_project_files` lists them, " +
   "`pipeline://id/<fileId>`, `pipeline://name/<name>`, `pipeline://remote/<pipelineId>`, `pipeline://draft/<draftId>`, or `run://id/<runId>`. " +
   "A run url is also accepted, from any origin, and names the run this " +
   "environment holds under that id.";
+
+const STUDIO_TARGET_DESCRIPTION =
+  "This workspace also has agentic workflows, which are a separate thing from " +
+  "the native pipelines and runs above — never open one with a `pipeline://` " +
+  "or `run://` target. Open an agentic workflow with " +
+  "`agentic-workflow://id/<id>`, an agentic-workflow run with " +
+  "`studio-run://id/<id>`, a reactor with `studio-reactor://id/<id>` " +
+  "(`studio-reactor://id/new` for a new one), and the agentic run or reactor " +
+  "lists with `studio-run-list://id/root` / `studio-reactor-list://id/root`.";
+
+function targetDescription(studioWorkflowsEnabled: boolean): string {
+  return studioWorkflowsEnabled
+    ? `${BASE_TARGET_DESCRIPTION} ${STUDIO_TARGET_DESCRIPTION}`
+    : BASE_TARGET_DESCRIPTION;
+}
 
 const RUN_ID_SCHEMA = {
   type: "object",
@@ -251,14 +266,22 @@ const EXECUTION_ID_SCHEMA = {
  * `getDeps` reads the live handles per call so one catalog instance always acts
  * on the current tab state without rebuilding the socket connection.
  */
+export interface WorkareaRemoteToolsOptions {
+  studioWorkflowsEnabled?: boolean;
+}
+
 export function createWorkareaRemoteTools(
   getDeps: () => WorkareaToolDeps,
+  options: WorkareaRemoteToolsOptions = {},
 ): RemoteToolMap {
+  const targetDescriptionText = targetDescription(
+    options.studioWorkflowsEnabled ?? false,
+  );
   return {
     open_workarea_target: {
       description:
         "Open a target in the Dynamic Workarea and return the resulting tab. " +
-        `${TARGET_DESCRIPTION} Returns the tab summary ` +
+        `${targetDescriptionText} Returns the tab summary ` +
         "`{ id, kind, title, target, active }`. For a pipeline or run tab it " +
         "also returns the `environmentId` and `ready` flag showing whether that " +
         "tab's sub-agent host is connected.",
@@ -267,7 +290,7 @@ export function createWorkareaRemoteTools(
         properties: {
           target: {
             type: "string",
-            description: TARGET_DESCRIPTION,
+            description: targetDescriptionText,
           },
           title: {
             type: "string",

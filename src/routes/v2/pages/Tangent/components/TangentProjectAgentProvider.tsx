@@ -1,25 +1,24 @@
 import { useTangent } from "@tangent/embed-react";
 import { useQueryClient } from "@tanstack/react-query";
-import * as Comlink from "comlink";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
-import type { RemoteEnvWorkerApi } from "@/agent/createRemoteEnvWorkerApi";
-import type { TraceScope } from "@/agent/middleware/agentTrace";
 import { buildTaskSpecShape } from "@/components/shared/PipelineRunNameTemplate/types";
 import { useAiProviderSettings } from "@/hooks/useAiProviderSettings";
 import useToastNotification from "@/hooks/useToastNotification";
 import { useBackend } from "@/providers/BackendProvider";
+import { SessionWorkareaConnection } from "@/routes/v2/pages/Tangent/components/SessionWorkareaConnection";
+import { useStudioEmbed } from "@/routes/v2/pages/Tangent/components/StudioEmbedProvider";
 import { ProjectCardHandlersContext } from "@/routes/v2/pages/Tangent/context/ProjectCardHandlersContext";
 import { useTangentProject } from "@/routes/v2/pages/Tangent/context/TangentProjectContext";
 import { useBuiltFor } from "@/routes/v2/pages/Tangent/hooks/useBuiltFor";
 import { useProjectResourceItems } from "@/routes/v2/pages/Tangent/hooks/useProjectResourceItems";
 import { useRemoteEnvAuthToken } from "@/routes/v2/pages/Tangent/hooks/useRemoteEnvAuthToken";
 import { useTangentBaseUrl } from "@/routes/v2/pages/Tangent/hooks/useTangentBaseUrl";
-import { connectRemoteEnvWithRefresh } from "@/routes/v2/pages/Tangent/services/connectRemoteEnvWithRefresh";
 import {
   createActiveTabRoutingBridge,
   createAgentTargetRouter,
 } from "@/routes/v2/pages/Tangent/services/createActiveTabRoutingBridge";
+import { createBundleSessionRemoteTools } from "@/routes/v2/pages/Tangent/services/createBundleSessionRemoteTools";
 import { createNamingHandlers } from "@/routes/v2/pages/Tangent/services/createNamingHandlers";
 import { createProjectCardHandlers } from "@/routes/v2/pages/Tangent/services/createProjectCardHandlers";
 import { createProjectCardRemoteTools } from "@/routes/v2/pages/Tangent/services/createProjectCardRemoteTools";
@@ -27,11 +26,6 @@ import {
   createWorkareaRemoteTools,
   type RunInspectDeps,
 } from "@/routes/v2/pages/Tangent/services/createWorkareaRemoteTools";
-import { createRemoteEnvAgentWorker } from "@/routes/v2/pages/Tangent/services/remoteEnvAgentWorker";
-import {
-  createRemoteEnvHost,
-  describeBrowserEnv,
-} from "@/routes/v2/pages/Tangent/services/remoteEnvHost";
 import { createDebugBridgeHandlers } from "@/routes/v2/shared/components/AiChat/toolBridge/debugBridge";
 import { createRunBridgeHandlers } from "@/routes/v2/shared/components/AiChat/toolBridge/runBridge";
 import type { BridgeDeps } from "@/routes/v2/shared/components/AiChat/toolBridge/utils";
@@ -43,6 +37,7 @@ import {
   createAndAttachPipeline,
   importAndAttachPipeline,
 } from "@/services/projects/createAndAttachPipeline";
+import { nameFromPrompt } from "@/services/projects/nameFromPrompt";
 import {
   pipelineFileTarget,
   remotePipelineResourceInput,
@@ -62,10 +57,9 @@ import { extractCanonicalName } from "@/utils/canonicalPipelineName";
 import { isValidComponentSpec } from "@/utils/componentSpec";
 import { getInitialName } from "@/utils/getComponentName";
 import { extractCloneableTaskArguments } from "@/utils/nodes/taskArguments";
-import { decodeBase64Utf8 } from "@/utils/string";
-
 interface TangentProjectAgentProviderProps {
   sessionId: string | undefined;
+  bundleSessionIds: string[];
   children: ReactNode;
 }
 
@@ -114,14 +108,17 @@ async function clonePipelineFromRun(
 }
 
 /**
- * One environment does two jobs on a single socket: it hosts the workarea tools
- * an agent arranges the workarea with, and an editor sub-agent runtime bound to
- * a bridge that routes to whichever pipeline tab is active. That second job
- * catches editor spawns not bound to a specific tab's environment; a spawn that
- * names a tab is still hosted by that tab's own embedded view.
+ * Builds the project's workarea tools once, then gives every session a person
+ * can chat with its own browser environment: the active session and each bundle
+ * session the dispatcher has delegated to as a tab. Each environment does two
+ * jobs on its socket — it hosts those workarea tools and an editor sub-agent
+ * runtime bound to a bridge that routes to whichever pipeline tab is active.
+ * That second job catches editor spawns not bound to a specific tab's
+ * environment; a spawn that names a tab is still hosted by that tab's own view.
  */
 export function TangentProjectAgentProvider({
   sessionId,
+  bundleSessionIds,
   children,
 }: TangentProjectAgentProviderProps) {
   const notify = useToastNotification();
@@ -130,6 +127,7 @@ export function TangentProjectAgentProvider({
   const queryClient = useQueryClient();
   const store = useTangentProject();
   const storage = usePipelineStorage();
+  const { enabled: studioWorkflowsEnabled } = useStudioEmbed();
   const { baseUrl } = useTangentBaseUrl(store.projectId);
   const tangent = useTangent();
   const { localPipelines, remotePipelineNames } = useProjectResourceItems(
@@ -143,14 +141,21 @@ export function TangentProjectAgentProvider({
   const tangentRef = useRef(tangent);
   const notifyRef = useRef(notify);
   const pipelineLookupsRef = useRef({ localPipelines, remotePipelineNames });
-  const aiConfigRef = useRef(aiConfig);
-  const traceScopeRef = useRef<TraceScope | undefined>(
-    sessionId ? { projectId: store.projectId, sessionId } : undefined,
-  );
-  const workerRef = useRef<Comlink.Remote<RemoteEnvWorkerApi> | null>(null);
   const readSessionResourceRef = useRef<
     ((uri: string) => Promise<string>) | null
   >(null);
+
+  // Stable across renders so passing them to a per-session connection doesn't
+  // tear its socket down and rebuild it on every render.
+  const [onError] = useState(
+    () => (message: string) => notifyRef.current(message, "error"),
+  );
+  const [getAuthToken] = useState(() => () => authTokenRef.current);
+  const [registerReadResource] = useState(
+    () => (read: ((uri: string) => Promise<string>) | null) => {
+      readSessionResourceRef.current = read;
+    },
+  );
 
   // A project-level backend bridge for the run inspect tools: read-only run and
   // execution fetches that don't need any one tab's canvas spec, so Prime can
@@ -196,21 +201,6 @@ export function TangentProjectAgentProvider({
     pipelineLookupsRef.current = { localPipelines, remotePipelineNames };
   }, [localPipelines, remotePipelineNames]);
 
-  // Push AI config into the worker whenever the user changes it, so a turn
-  // uses the latest provider settings without rebuilding the connection.
-  useEffect(() => {
-    aiConfigRef.current = aiConfig;
-    void workerRef.current?.setAiConfig(aiConfig);
-  }, [aiConfig]);
-
-  // Nothing to file an event under until a session exists, so the worker's
-  // scope is left unset rather than stamped with a placeholder.
-  useEffect(() => {
-    if (!sessionId) return;
-    traceScopeRef.current = { projectId: store.projectId, sessionId };
-    void workerRef.current?.setTraceScope(traceScopeRef.current);
-  }, [store.projectId, sessionId]);
-
   const refreshProjectResources = async () => {
     await Promise.all([
       queryClient.invalidateQueries({
@@ -245,90 +235,110 @@ export function TangentProjectAgentProvider({
       });
       const tools = {
         ...createProjectCardRemoteTools(() => projectCard),
-        ...createWorkareaRemoteTools(() => ({
-          openTarget: (target, title) =>
-            store.openWorkareaTarget(target, title, {
-              recordRunInSessionId: store.activeSessionId,
-            }),
-          getTabs: () => store.workareaTabs,
-          getActiveTabId: () => store.activeWorkareaTabId ?? undefined,
-          closeTab: (id) => store.closeWorkareaTab(id),
-          getEnvironmentId: (id) => store.getTabEnvironmentId(id),
-          waitForEnvironment: (id) => store.waitForTabEnvironment(id),
-          runInspect,
-          createPipeline: async (name) => {
-            const file = await createAndAttachPipeline({
-              storage,
-              name: name ?? UNNAMED_PIPELINE,
-              attach: async (input) => {
-                const resource = await createProjectResource(
+        ...createBundleSessionRemoteTools(() => ({
+          openBundleSession: async ({ bundleId, task, title }) => {
+            const name = title ?? nameFromPrompt(task) ?? "Agentic session";
+            const sessionId = await store.startChildSession({
+              prompt: task,
+              name,
+              bundleId,
+            });
+            if (!sessionId) {
+              throw new Error(
+                `Could not start a session for bundle "${bundleId}".`,
+              );
+            }
+            return { sessionId, title: name };
+          },
+        })),
+        ...createWorkareaRemoteTools(
+          () => ({
+            openTarget: (target, title) =>
+              store.openWorkareaTarget(target, title, {
+                recordRunInSessionId: store.activeSessionId,
+              }),
+            getTabs: () => store.workareaTabs,
+            getActiveTabId: () => store.activeWorkareaTabId ?? undefined,
+            closeTab: (id) => store.closeWorkareaTab(id),
+            getEnvironmentId: (id) => store.getTabEnvironmentId(id),
+            waitForEnvironment: (id) => store.waitForTabEnvironment(id),
+            runInspect,
+            createPipeline: async (name) => {
+              const file = await createAndAttachPipeline({
+                storage,
+                name: name ?? UNNAMED_PIPELINE,
+                attach: async (input) => {
+                  const resource = await createProjectResource(
+                    store.projectId,
+                    input,
+                  );
+                  await refreshProjectResources();
+                  return resource;
+                },
+              });
+              return {
+                pipelineName: file.storageKey,
+                fileId: file.id,
+                target: pipelineFileTarget(file),
+              };
+            },
+            importPipeline: async (yaml, name) => {
+              const file = await importAndAttachPipeline({
+                storage,
+                yaml,
+                name,
+                attach: (input) =>
+                  createProjectResource(store.projectId, input),
+              });
+              await refreshProjectResources();
+              return { pipelineName: file.storageKey, fileId: file.id };
+            },
+            readSessionResource: async (uri) => {
+              const read = readSessionResourceRef.current;
+              if (!read) {
+                throw new Error(
+                  "The session environment is not connected, so its resources cannot be read yet.",
+                );
+              }
+              return read(uri);
+            },
+            clonePipeline: async (runId) => {
+              const { pipelineName, remote } = await clonePipelineFromRun(
+                storage,
+                runInspect,
+                runId,
+              );
+              if (remote) {
+                await createProjectResource(
                   store.projectId,
-                  input,
+                  remotePipelineResourceInput(remote.pipelineId, pipelineName),
                 );
                 await refreshProjectResources();
-                return resource;
-              },
-            });
-            return {
-              pipelineName: file.storageKey,
-              fileId: file.id,
-              target: pipelineFileTarget(file),
-            };
-          },
-          importPipeline: async (yaml, name) => {
-            const file = await importAndAttachPipeline({
-              storage,
-              yaml,
-              name,
-              attach: (input) => createProjectResource(store.projectId, input),
-            });
-            await refreshProjectResources();
-            return { pipelineName: file.storageKey, fileId: file.id };
-          },
-          readSessionResource: async (uri) => {
-            const read = readSessionResourceRef.current;
-            if (!read) {
-              throw new Error(
-                "The session environment is not connected, so its resources cannot be read yet.",
-              );
-            }
-            return read(uri);
-          },
-          clonePipeline: async (runId) => {
-            const { pipelineName, remote } = await clonePipelineFromRun(
-              storage,
-              runInspect,
-              runId,
-            );
-            if (remote) {
+                const target: WorkareaTarget = {
+                  type: "pipeline",
+                  identity: remotePipelineIdentity(remote.pipelineId),
+                };
+                return { pipelineName, target };
+              }
+              const registered =
+                await storage.resolvePipelineByName(pipelineName);
               await createProjectResource(
                 store.projectId,
-                remotePipelineResourceInput(remote.pipelineId, pipelineName),
+                localPipelineResourceInput({
+                  localName: pipelineName,
+                  ...(registered ? { localId: registered.id } : undefined),
+                }),
               );
               await refreshProjectResources();
-              const target: WorkareaTarget = {
-                type: "pipeline",
-                identity: remotePipelineIdentity(remote.pipelineId),
-              };
-              return { pipelineName, target };
-            }
-            const registered =
-              await storage.resolvePipelineByName(pipelineName);
-            await createProjectResource(
-              store.projectId,
-              localPipelineResourceInput({
-                localName: pipelineName,
-                ...(registered ? { localId: registered.id } : undefined),
-              }),
-            );
-            await refreshProjectResources();
-            return { pipelineName };
-          },
-          refreshResources: refreshProjectResources,
-          renameProject: naming.renameProject,
-          nameSession: naming.nameSession,
-          namePipeline: naming.namePipeline,
-        })),
+              return { pipelineName };
+            },
+            refreshResources: refreshProjectResources,
+            renameProject: naming.renameProject,
+            nameSession: naming.nameSession,
+            namePipeline: naming.namePipeline,
+          }),
+          { studioWorkflowsEnabled },
+        ),
       };
       return {
         projectCard,
@@ -341,59 +351,39 @@ export function TangentProjectAgentProvider({
     },
   );
 
-  useEffect(() => {
-    if (!sessionId || !baseUrl) return;
-    const activeSessionId = sessionId;
-
-    const onError = (message: string) => notifyRef.current(message, "error");
-
-    const worker = createRemoteEnvAgentWorker();
-    const remote = Comlink.wrap<RemoteEnvWorkerApi>(worker);
-    workerRef.current = remote;
-
-    void remote.init(Comlink.proxy(routingBridge), { mode: "editor" });
-    void remote.setAiConfig(aiConfigRef.current);
-    if (traceScopeRef.current) {
-      void remote.setTraceScope(traceScopeRef.current);
-    }
-
-    const host = createRemoteEnvHost({
-      url: baseUrl,
-      worker: remote,
-      onError,
-      tools,
-      sessionId: activeSessionId,
-      agentTargets,
-      metadata: describeBrowserEnv({ mode: "editor" }),
-    });
-
-    readSessionResourceRef.current = async (uri) => {
-      const { content } = await host.readResource(uri);
-      return decodeBase64Utf8(content);
-    };
-
-    const stop = connectRemoteEnvWithRefresh({
-      host,
-      baseUrl,
-      sessionId: activeSessionId,
-      // A stable id so this project-level workarea host keeps its place across
-      // token refreshes, mirroring the per-tab `${sessionId}:${tabId}` ids.
-      initialEnvironmentId: `${activeSessionId}:workarea`,
-      getAuthToken: () => authTokenRef.current,
-      onError,
-    });
-
-    return () => {
-      stop();
-      host.disconnect();
-      worker.terminate();
-      workerRef.current = null;
-      readSessionResourceRef.current = null;
-    };
-  }, [sessionId, tools, routingBridge, agentTargets, baseUrl]);
+  const connectedSessionIds = bundleSessionIds.filter((id) => id !== sessionId);
 
   return (
     <ProjectCardHandlersContext.Provider value={projectCard}>
+      {baseUrl && sessionId && (
+        <SessionWorkareaConnection
+          sessionId={sessionId}
+          baseUrl={baseUrl}
+          projectId={store.projectId}
+          tools={tools}
+          routingBridge={routingBridge}
+          agentTargets={agentTargets}
+          aiConfig={aiConfig}
+          getAuthToken={getAuthToken}
+          onError={onError}
+          registerReadResource={registerReadResource}
+        />
+      )}
+      {baseUrl &&
+        connectedSessionIds.map((connectedSessionId) => (
+          <SessionWorkareaConnection
+            key={connectedSessionId}
+            sessionId={connectedSessionId}
+            baseUrl={baseUrl}
+            projectId={store.projectId}
+            tools={tools}
+            routingBridge={routingBridge}
+            agentTargets={agentTargets}
+            aiConfig={aiConfig}
+            getAuthToken={getAuthToken}
+            onError={onError}
+          />
+        ))}
       {children}
     </ProjectCardHandlersContext.Provider>
   );

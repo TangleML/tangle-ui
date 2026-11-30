@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -55,12 +55,18 @@ vi.mock("@/providers/AnalyticsProvider", () => ({
   useAnalytics: () => ({ track }),
 }));
 
-function session(sessionId: string, name: string | null, createdAt: string) {
+function session(
+  sessionId: string,
+  name: string | null,
+  createdAt: string,
+  parentSessionId?: string,
+) {
   return {
     resourceId: `resource-${sessionId}`,
     sessionId,
     name,
     createdAt: new Date(createdAt),
+    parentSessionId,
   };
 }
 
@@ -275,5 +281,23 @@ describe("ProjectSessionList", () => {
       expect(screen.getByText(`Backfill day ${day}`)).toBeInTheDocument();
     }
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+  });
+
+  it("nests a child session under its parent", () => {
+    given(
+      session("session-1", null, "2026-09-22T10:00:00Z"),
+      session("session-2", "Child task", "2026-09-23T10:00:00Z", "session-1"),
+    );
+    renderSessions();
+
+    const parentItem = screen
+      .getByRole("button", { name: "Session 1" })
+      .closest("li");
+    if (!parentItem) {
+      throw new Error("Parent session should render as a list item");
+    }
+    expect(
+      within(parentItem).getByRole("button", { name: "Child task" }),
+    ).toBeInTheDocument();
   });
 });

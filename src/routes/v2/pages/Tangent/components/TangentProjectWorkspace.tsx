@@ -6,6 +6,7 @@ import { useTangentProject } from "@/routes/v2/pages/Tangent/context/TangentProj
 import { useChatPaneWidth } from "@/routes/v2/pages/Tangent/hooks/useChatPaneWidth";
 import { useFindProjectCard } from "@/routes/v2/pages/Tangent/hooks/useFindProjectCard";
 import { useNarrowLayoutDock } from "@/routes/v2/pages/Tangent/hooks/useNarrowLayoutDock";
+import { useProjectSessions } from "@/routes/v2/pages/Tangent/hooks/useProjectSessions";
 import { useTangentProjectWindows } from "@/routes/v2/pages/Tangent/hooks/useTangentProjectWindows";
 import { useTangentSessionParam } from "@/routes/v2/pages/Tangent/hooks/useTangentSessionParam";
 import { MIN_CHAT_WIDTH } from "@/routes/v2/pages/Tangent/layout";
@@ -39,8 +40,22 @@ export const TangentProjectWorkspace = observer(
       dock.collapsed ? COLLAPSED_DOCK_AREA_WIDTH : dock.width,
     );
 
+    // A delegated child keeps a live workarea connection while its parent is in
+    // view, so it can still reach the host's tools after the dispatcher hands
+    // off and moves on.
+    const { sessions } = useProjectSessions(store.projectId);
+    const activeSessionId = store.activeSessionId;
+    const bundleSessionIds = activeSessionId
+      ? sessions
+          .filter((session) => session.parentSessionId === activeSessionId)
+          .map((session) => session.sessionId)
+      : [];
+
     return (
-      <TangentProjectAgentProvider sessionId={store.activeSessionId}>
+      <TangentProjectAgentProvider
+        sessionId={store.activeSessionId}
+        bundleSessionIds={bundleSessionIds}
+      >
         <div className="flex h-full w-full flex-col">
           <ProjectHeader />
           <InlineStack
