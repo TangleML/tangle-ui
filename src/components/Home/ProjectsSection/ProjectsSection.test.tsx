@@ -211,8 +211,10 @@ describe("ProjectsSection", () => {
     expect(
       await screen.findByText("Projects cannot be created yet"),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Every project belongs to a workspace/),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "New project" })).toBeNull();
-    expect(screen.queryByTestId("create-project")).toBeNull();
   });
 
   it("offers a new project card when the user has none", async () => {
