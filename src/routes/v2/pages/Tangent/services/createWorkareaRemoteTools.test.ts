@@ -399,12 +399,10 @@ describe("createWorkareaRemoteTools", () => {
   });
 
   it("import_pipeline imports the YAML, opens it, and reports the tab it can spawn into", async () => {
-    const importPipeline = vi
-      .fn()
-      .mockResolvedValue({
-        pipelineName: "Imported DAG",
-        target: { type: "pipeline", identity: "remote/file-7" },
-      });
+    const importPipeline = vi.fn().mockResolvedValue({
+      pipelineName: "Imported DAG",
+      target: { type: "pipeline", identity: "remote/file-7" },
+    });
     const tab = {
       ...pipelineTab("tab-imp"),
       target: { type: "pipeline", identity: "remote/file-7" } as const,
@@ -450,12 +448,10 @@ describe("createWorkareaRemoteTools", () => {
     const yaml =
       "name: From Resource\nimplementation:\n  graph:\n    tasks: {}\n";
     const readSessionResource = vi.fn().mockResolvedValue(yaml);
-    const importPipeline = vi
-      .fn()
-      .mockResolvedValue({
-        pipelineName: "From Resource",
-        target: { type: "pipeline", identity: idIdentity("file-r") },
-      });
+    const importPipeline = vi.fn().mockResolvedValue({
+      pipelineName: "From Resource",
+      target: { type: "pipeline", identity: idIdentity("file-r") },
+    });
     const tab = { ...pipelineTab("tab-r", "file-r"), title: "From Resource" };
     const tools = createWorkareaRemoteTools(() =>
       makeDeps({
