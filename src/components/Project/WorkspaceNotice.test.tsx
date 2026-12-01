@@ -70,8 +70,14 @@ describe("WorkspaceNotice", () => {
       screen.getByText(/create one with Create Workspace in its API docs/),
     ).toBeVisible();
     expect(
-      screen.getByRole("link", { name: /Open backend API docs/ }),
-    ).toHaveAttribute("href", "http://localhost:8000/docs");
+      screen.getByText(/Otherwise, ask your Tangle admin\./),
+    ).toBeVisible();
+    const docsLink = screen.getByRole("link", {
+      name: /Open backend API docs/,
+    });
+    expect(docsLink).toHaveAttribute("href", "http://localhost:8000/docs");
+    expect(docsLink).toHaveAttribute("target", "_blank");
+    expect(docsLink).toHaveAttribute("rel", "noopener noreferrer");
   });
 
   it("says why the workspaces could not be loaded", () => {

@@ -14,6 +14,9 @@ export function useWorkspaces() {
     queryFn: listWorkspaces,
     enabled: configured && available,
     ...projectQueryDefaults,
+    // Workspaces are created outside the app, in the backend's API docs, so
+    // returning to the app has to refetch even while the list is still fresh.
+    refetchOnWindowFocus: "always",
   });
 }
 
