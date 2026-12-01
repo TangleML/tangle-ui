@@ -1,9 +1,9 @@
 ---
 name: review
-description: Code review of current PR/commit changes against project coding standards. Use when the user asks for a code review or mentions reviewing changes.
+description: Code review of a PR in this repo or another (e.g. TangleML/tangle), or of the current commit, against the target repo's standards. Use when the user asks for a code review or mentions reviewing changes.
 disable-model-invocation: true
 allowed-tools: Bash(git *), Bash(gh *), Read, Grep, Glob, Agent
-argument-hint: [PR number]
+argument-hint: [PR number | owner/repo#number | PR URL]
 ---
 
 # Code Review
@@ -17,14 +17,19 @@ gardening cannot answer an `AskUserQuestion` prompt.
 
 ## Step 0: Determine Review Target
 
-Check if the user provided a PR number as an argument.
+Check if the user provided a PR as an argument: a number (`/review 1234`), an `owner/repo#number`, or a PR URL.
 
-**If a PR number was provided** (e.g., `/review 1234`):
+**If a PR was provided**:
 
 ```bash
-gh pr view <number> --json number,title,url,headRefOid,baseRefName --jq '{number, title, url, head_sha: .headRefOid, base: .baseRefName}'
+gh pr view <number> --json number,title,url,headRefOid,baseRefName,isDraft,author --jq '{number, title, url, head_sha: .headRefOid, base: .baseRefName, isDraft, author: .author.login}'
 gh pr diff <number>
 ```
+
+**If the PR lives in another repository** (`owner/repo#number` or a URL), add `--repo owner/repo` to every `gh pr` call and use `repos/owner/repo/...` in every `gh api` call. The rest of this skill applies, with two differences spelled out below: "What to Check" is this repo's standard, so for another repo apply **that repo's** conventions (see Step 0b), and the diff may be far larger than a stacked PR here, so:
+
+- Save the diff to `$TMPDIR` (`gh pr diff <n> --repo owner/repo > $TMPDIR/pr<n>.diff`) and read it per file (`awk '/^diff --git a\/<path>/,/^diff --git a\/[^<]/'`) rather than in one go; a 7k-line diff is unreadable as a single tool result.
+- Clone the repo into `$TMPDIR` (from a local clone if one exists, then `git fetch origin '+refs/pull/<n>/head:refs/remotes/pr/<n>'`) so `git show pr/<n>:<path>` gives whole files and exact line numbers. Never check out, reset or run tests in a live working clone — only in the scratch copy.
 
 **If no argument was provided**, try the current branch:
 
@@ -42,6 +47,13 @@ Note the **base branch**. In a GitHub stack the base is usually the _parent PR's
 - This fallback reviews only the current commit, not the entire branch or stack.
 
 Store the **PR number** and **head commit SHA** for comment posting later.
+
+## Step 0b: Know the ground before reading the diff
+
+- **Existing reviews first.** `gh api repos/{owner}/{repo}/pulls/{n}/comments` and `.../reviews`: don't re-raise what a human or bot already posted, and when a bot finding is wrong (an "unused variable" that another module reads), say so in the review body rather than leaving it to confuse the author.
+- **Draft, distance, mergeability.** Note `isDraft`, how far the branch is behind its base (`git log --oneline <merge-base>..origin/<base> | wc -l`) and `mergeStateStatus`. A draft is still reviewed when asked — say so in the body. A branch far behind its base is where semantic conflicts hide (see "Verify before you assert").
+- **For another repo, learn its conventions**, since the skills under "What to Check" are this repo's: read its `CLAUDE.md`/`AGENTS.md`, `CONTRIBUTING.md`, CI workflows (`.github/workflows/`) and manifest (`pyproject.toml`, `package.json`) for the language floor, formatter and test runner, then skim the modules the PR touches for the patterns it should match (how routes are wired, how errors map to status codes, how tests share fixtures). Frame findings in that repo's terms; don't import tangle-ui's primitive or comment rules into a Python backend.
+- **Find the consumer.** When the PR changes an API another repo consumes (tangle ↔ tangle-ui), open the consumer: tangle-ui's generated client (`src/api/types.gen.ts`, `src/api/sdk.gen.ts`) and the hand-written services under `src/services/`. Compare paths (trailing slashes), field names, enum values, pagination keys, and nullable-vs-omitted (`response_model_exclude_none` drops `None` fields). A workaround already present in the consumer — an N+1 fetch, a hand-written DTO because the generated client lacks the route — is evidence for a backend finding.
 
 ## Step 1: Review Process
 
@@ -65,7 +77,7 @@ PRs in this repo are **stacked** — each PR builds on the one below it, and the
 
 ## What to Check
 
-Changed code should follow this project's documented standards and React best practices. **These skills are the source of truth — consult them rather than guessing, and frame findings in their terms** (link the relevant one in the comment):
+For tangle-ui PRs, changed code should follow this project's documented standards and React best practices. **These skills are the source of truth — consult them rather than guessing, and frame findings in their terms** (link the relevant one in the comment). For a PR in another repository, skip this list and use "Stack-neutral checks" plus that repo's own conventions:
 
 - **`ui-primitives`** — `BlockStack`/`InlineStack`/`Text`/`Heading`/`Paragraph`/`Button`/`Icon`, the `tone` prop, when raw HTML is acceptable
 - **`react-patterns`** — Rules of Hooks, React Compiler compatibility, provider/custom-hook structure
@@ -108,6 +120,25 @@ Review changed code for violations, prioritizing:
 - Naming that doesn't match conventions (`typescript-standards`)
 - Redundant code (unnecessary null coalescing, dead defensive branches); unused props or parameters; minor style inconsistencies
 
+### Stack-neutral checks (any repo, any language)
+
+The lists above are tangle-ui's standards. These apply everywhere, backend PRs included, and found the real issues when this skill was run on TangleML/tangle (Python, FastAPI, SQLAlchemy) PRs:
+
+- **Claims vs. code.** Every sentence in the PR description, a docstring or a test name is a claim ("every startup calls it", "returns null when…"). Check the ones the code has to honour: a helper only tests call, a comment describing a history the repo doesn't have, a field the serializer omits rather than nulls.
+- **Wiring duplicated across hosts or entry points.** Three copies of one setup block (`api_server_main.py`, `start_local*.py`, …) is a design finding, not a style nit — especially when the shared place (`setup_routes`) already owns the pieces being copied and the copies miss something it has (a read-only toggle, a lifespan).
+- **Persistence and transaction boundaries.** An in-place edit of a JSON/dict column is only saved if the mapping tracks it (`MutableDict`) — check the type map before flagging _or_ clearing it. Note what runs inside a write transaction (hooks, classifiers, network calls) and what a second write on the same session does.
+- **Private-name imports and duplicated shape knowledge.** `module._PRIVATE` imported elsewhere, or the same dict shape and normalisation spelled in a writer and a reader, is a seam that belongs on the type that owns it.
+- **Consumer-facing cost.** Fields the consumer already pays for with extra requests; pagination tokens that can be forged or replayed; status codes and error-body shapes that differ from the rest of the same server.
+- **Language floors.** `requires-python` / `engines` vs. features used (`enum.StrEnum` is 3.11+, `match` 3.10+). Read the floor from the PR's base, not from memory — it moves.
+
+### Verify before you assert
+
+When a finding depends on runtime behaviour, run it; a 20-line script beats a paragraph of speculation, and the review body must say what was verified.
+
+- **Merge and test in a scratch worktree.** `git worktree add $TMPDIR/<repo>-<n> -B merge-<n> origin/<base>`, `git -c commit.gpgsign=false merge --no-edit pr/<n>`, then the repo's test command. A clean textual merge on a branch 40 commits behind can still hide a semantic conflict; green on the merge settles it. For a Python repo, an existing environment's interpreter runs the suite against the worktree with `PYTHONPATH=<worktree>`, so imports resolve to the merged code rather than an installed copy.
+- **Exercise the path the tests can't reach.** A race, a savepoint rollback, a second write on the same session: a short script against the worktree, with `mock.patch.object` to force the branch. Say in the comment that you ran it and what came back.
+- **Don't assert what you didn't run.** If a check wasn't possible (no interpreter, no network), mark the finding unverified rather than dropping the hedge.
+
 ## Review Output Format
 
 Present findings in this format:
@@ -139,7 +170,7 @@ Present findings in this format:
 
 ## Step 2: Select Comments to Post (PR mode only)
 
-**Skip this step entirely if in fallback mode (no PR).** If there are no findings, skip to the end.
+**Skip this step entirely if in fallback mode (no PR).** If there are no findings, skip to the end. **Also skip it when the request already made the choice** ("post all comments", "post everything"): go straight to Step 3 with every finding. Asking again is noise, and in an autonomous run it blocks the work.
 
 ### 2a: All or a selection
 
@@ -174,11 +205,13 @@ Post only the selected findings. If the user selects none, skip to the end.
 
 **Skip this step entirely if in fallback mode (no PR).**
 
-Determine the repo owner/name:
+Determine the repo owner/name (for a cross-repo target it is the `owner/repo` from the argument):
 
 ```bash
 gh repo view --json nameWithOwner --jq '.nameWithOwner'
 ```
+
+Re-fetch `headRefOid` right before posting and use that as `commit_id`: the author and other sessions push in parallel, and a review pinned to a stale commit lands as "outdated". Take each `line` from the file at the PR head (`git show pr/<n>:<path> | grep -n '<anchor>'`), not by counting diff lines; in a new file every line is in the diff, in a modified file the line must sit inside a `+` hunk.
 
 Post all selected findings as **one review** — a single notification and timeline entry for the author, instead of one per comment. Every inline comment **and** the review body **must** start with the AI disclaimer:
 
@@ -188,9 +221,9 @@ Post all selected findings as **one review** — a single notification and timel
 <rest of the comment body>
 ```
 
-The review body is required: a one-line summary (e.g. `5 findings, inline below`) plus any cross-stack observations from "Stack Awareness".
+The review body is required: a one-line summary with the severity split (e.g. `7 findings inline below: 3 medium, 4 low`), what was **verified** (merge + suite result, scripts run, consumer contract checked), any bot false positives you are overriding, cross-stack observations from "Stack Awareness", and a short "what's good". A review that only lists faults reads as hostile and hides which parts the author can trust.
 
-Post using a quoted heredoc, so backticks and `$` in comment bodies reach GitHub untouched:
+Post using a quoted heredoc, so backticks and `$` in comment bodies reach GitHub untouched. When bodies contain code fences, double quotes or several paragraphs, hand-escaped JSON is where reviews get lost: write the bodies as Python triple-quoted strings in a `$TMPDIR` script, `json.dumps` the payload to a file, check it loads (`python -c "import json; json.load(open('payload.json'))"`), then `gh api ... --input payload.json`.
 
 ```bash
 gh api repos/{owner}/{repo}/pulls/{pr_number}/reviews --input - --jq '.html_url' <<'EOF'
@@ -227,7 +260,9 @@ After posting, share the review URL and show a summary:
 - **Acknowledge good patterns**: Note when code follows best practices — including correct primitive/`tone` usage and well-judged comments
 - **Don't nitpick**: Focus on meaningful improvements
 - **Keep style findings proportional**: Comment/primitive/naming nits are usually Low severity — group them, don't let them dominate the review, and cite the relevant standards skill so the author can see the rule
-- **Offer to fix**: After review, ask "Want me to fix these?"
+- **Apply the target repo's conventions, not this repo's**: when reviewing another repository, cite its own docs and patterns (Step 0b); a finding framed in tangle-ui vocabulary on a Python PR gets ignored
+- **Say what you verified**: a finding that comes with "ran it on the merge, here is what came back" gets fixed; one that speculates gets debated
+- **Offer to fix**: After review, ask "Want me to fix these?" — unless the user asked only to post, in which case stop at the summary
 
 ## What NOT to Do
 
@@ -237,3 +272,5 @@ After posting, share the review URL and show a summary:
 - **Don't re-flag issues introduced by an earlier PR in the stack** — review only what _this_ PR's diff adds (see "Stack Awareness")
 - Don't recommend adding complexity without clear benefit
 - Don't suggest patterns that conflict with existing codebase conventions — when unsure what the convention is, check the relevant standards skill before flagging
+- Don't post from a subagent — delegate reading and verification when the diff is large, but collect the findings and post the review from the main thread
+- Don't run tests or scripts in a live clone — a scratch clone or worktree under `$TMPDIR` only
