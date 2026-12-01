@@ -53,7 +53,7 @@ export interface WorkareaToolDeps {
   importPipeline: (
     yaml: string,
     name?: string,
-  ) => Promise<{ pipelineName: string; fileId: string }>;
+  ) => Promise<{ pipelineName: string; target: WorkareaTarget }>;
   readSessionResource: (uri: string) => Promise<string>;
   clonePipeline: (
     runId: string,
@@ -331,10 +331,10 @@ export function createWorkareaRemoteTools(
         "handle of a Tangent session resource holding the pipeline YAML, which " +
         "is how you bring in a pipeline another agent contributed — or inline " +
         "`yaml`. The content must be a graph pipeline spec. `name` is optional " +
-        "and is made unique if it is already taken; otherwise the name from the " +
-        "YAML is used. The pipeline is attached to the project automatically " +
+        "and overrides the name in the YAML. " +
+        "The pipeline is attached to the project automatically " +
         "(it shows up in Resources). Returns the tab summary plus the pipeline " +
-        "`name` and its `pipeline://id/<fileId>` `target`, including the " +
+        "`name` and its `target`, including the " +
         "`environmentId` and `ready` flag for that tab's sub-agent host, so a " +
         "spawn can follow straight on.",
       inputSchema: {
@@ -374,14 +374,10 @@ export function createWorkareaRemoteTools(
             "Provide a `resourceUri` to a session resource, or inline `yaml`.",
           );
         }
-        const { pipelineName, fileId } = await deps.importPipeline(
+        const { pipelineName, target } = await deps.importPipeline(
           pipelineYaml,
           optionalName(args),
         );
-        const target: WorkareaTarget = {
-          type: "pipeline",
-          identity: idIdentity(fileId),
-        };
         const tab = await openAndSummarize(getDeps, target, pipelineName);
         return { ...tab, name: pipelineName };
       },
