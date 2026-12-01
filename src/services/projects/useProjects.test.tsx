@@ -37,7 +37,12 @@ import { removeRecentlyViewed } from "@/hooks/useRecentlyViewed";
 
 import { ProjectsApiError } from "./errors";
 import * as projectsService from "./projectsService";
-import type { Project, ProjectPage, Workspace } from "./types";
+import type {
+  ListProjectsParams,
+  Project,
+  ProjectPage,
+  Workspace,
+} from "./types";
 import { useProjectAuthor } from "./useProjectAuthor";
 import {
   useCreateProject,
@@ -195,6 +200,28 @@ describe("project query hooks", () => {
       `${defaultBackend.backendUrl}/api/users/me`,
       `${backend.backendUrl}/api/users/me`,
     ]);
+  });
+
+  it("keeps the visible page while paging within the same project list", async () => {
+    vi.mocked(projectsService.listProjects)
+      .mockResolvedValueOnce(projectPage)
+      .mockImplementation(() => new Promise(() => {}));
+    const filters: ListProjectsParams = {
+      workspaceId: "w1",
+      createdBy: "me@example.com",
+    };
+    const { result, rerender } = renderHook((params) => useProjects(params), {
+      initialProps: filters,
+      wrapper: wrapperFor(makeClient()),
+    });
+    await waitFor(() => expect(result.current.data).toEqual(projectPage));
+
+    rerender({ ...filters, pageToken: "next" });
+    expect(result.current.isFetching).toBe(true);
+    expect(result.current.data).toEqual(projectPage);
+
+    rerender({ workspaceId: "w1" });
+    expect(result.current.data).toBeUndefined();
   });
 
   it("useProjects returns a page", async () => {
