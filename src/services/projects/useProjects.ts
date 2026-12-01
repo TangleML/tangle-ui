@@ -1,4 +1,5 @@
 import {
+  hashKey,
   useMutation,
   useQueries,
   useQuery,
@@ -35,9 +36,20 @@ export function useProjects(
   const { backendUrl, configured, available } = useBackend();
 
   return useQuery({
-    queryKey: [...ProjectsQueryKeys.List(params), backendUrl],
+    queryKey: [...ProjectsQueryKeys.List(params), backendUrl] as const,
     queryFn: () => listProjects(params, backendUrl),
     enabled: enabled && configured && available,
+    placeholderData: (previous, previousQuery) => {
+      if (!previousQuery) return undefined;
+      const pageToken = previousQuery.queryKey[2].pageToken;
+      const previousPageKey = [
+        ...ProjectsQueryKeys.List({ ...params, pageToken }),
+        backendUrl,
+      ];
+      return previousQuery.queryHash === hashKey(previousPageKey)
+        ? previous
+        : undefined;
+    },
     ...projectQueryDefaults,
   });
 }
