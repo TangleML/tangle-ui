@@ -36,7 +36,7 @@ export function useProjects(
 
   return useQuery({
     queryKey: [...ProjectsQueryKeys.List(params), backendUrl] as const,
-    queryFn: () => listProjects(params),
+    queryFn: () => listProjects(params, backendUrl),
     enabled: enabled && configured && available,
     placeholderData: (previous, previousQuery) => {
       if (!previousQuery) return undefined;
