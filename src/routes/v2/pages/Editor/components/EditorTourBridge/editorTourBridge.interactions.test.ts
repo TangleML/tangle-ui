@@ -1,3 +1,4 @@
+import { observable, runInAction } from "mobx";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { TourStep } from "@/components/Learn/tours/registry";
@@ -103,6 +104,72 @@ describe("handleSetArgument", () => {
     );
     INTERACTION_HANDLERS["set-argument"](ctx);
     expect(complete).not.toHaveBeenCalled();
+  });
+
+  it("waits for the requested value when the argument already has a default", () => {
+    const where = observable({ name: "Where", value: 'year >= "2019"' });
+    const spec = { tasks: [{ name: "dataset", arguments: [where] }] };
+    const { ctx, complete } = makeCtx(
+      {
+        interaction: "set-argument",
+        targetArgumentName: "Where",
+        targetArgumentValue: "tips IS NOT NULL",
+      },
+      { navigation: { activeSpec: spec } },
+    );
+    const cleanup = INTERACTION_HANDLERS["set-argument"](ctx);
+    expect(complete).not.toHaveBeenCalled();
+
+    runInAction(() => {
+      where.value = 'year >= "2019" and tips is not null';
+    });
+    expect(complete).toHaveBeenCalledTimes(1);
+    cleanup();
+  });
+
+  it("does not complete when a differently named argument holds the requested value", () => {
+    const spec = {
+      tasks: [
+        {
+          name: "train model",
+          arguments: [
+            { name: "label_column_name", value: "" },
+            { name: "feature_columns", value: "tips" },
+          ],
+        },
+      ],
+    };
+    const { ctx, complete } = makeCtx(
+      {
+        interaction: "set-argument",
+        targetArgumentName: "label_column_name",
+        targetArgumentValue: "tips",
+      },
+      { navigation: { activeSpec: spec } },
+    );
+    INTERACTION_HANDLERS["set-argument"](ctx);
+    expect(complete).not.toHaveBeenCalled();
+  });
+
+  it("matches the requested value regardless of the case it is typed in", () => {
+    const spec = {
+      tasks: [
+        {
+          name: "dataset",
+          arguments: [{ name: "Where", value: "AND TIPS IS NOT NULL" }],
+        },
+      ],
+    };
+    const { ctx, complete } = makeCtx(
+      {
+        interaction: "set-argument",
+        targetArgumentName: "Where",
+        targetArgumentValue: "AND tips IS NOT NULL",
+      },
+      { navigation: { activeSpec: spec } },
+    );
+    INTERACTION_HANDLERS["set-argument"](ctx);
+    expect(complete).toHaveBeenCalledTimes(1);
   });
 });
 
