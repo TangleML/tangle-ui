@@ -186,9 +186,14 @@ describe("ProjectsSection", () => {
 
   afterEach(() => {
     vi.resetAllMocks();
+    localStorage.removeItem("betaFlags");
   });
 
   it("shows every creator in a single table and pages through the directory", async () => {
+    localStorage.setItem(
+      "betaFlags",
+      JSON.stringify({ "tangent-shell": false }),
+    );
     mockPagedDirectory();
     const user = userEvent.setup();
     renderSection();
