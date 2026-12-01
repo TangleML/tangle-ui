@@ -496,11 +496,7 @@ describe("StartSessionPrompt", () => {
     expect(
       screen.getByRole("button", { name: /^AI model and thinking:/ }),
     ).toBeDisabled();
-    expect(
-      screen.getByText(
-        "Projects cannot be created yet. Contact your Tangle Admin for help.",
-      ),
-    ).toBeVisible();
+    expect(screen.getByText("Projects cannot be created yet")).toBeVisible();
   });
 
   it("asks for a backend when none is connected", () => {

@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { useBackend } from "@/providers/BackendProvider";
 import type { Workspace } from "@/services/projects/types";
 import { useWorkspaces } from "@/services/projects/useWorkspaces";
 
@@ -8,6 +9,10 @@ import { WorkspaceNotice } from "./WorkspaceNotice";
 
 vi.mock("@/services/projects/useWorkspaces", () => ({
   useWorkspaces: vi.fn(),
+}));
+
+vi.mock("@/providers/BackendProvider", () => ({
+  useBackend: vi.fn(),
 }));
 
 const workspace = (overrides: Partial<Workspace> = {}): Workspace => ({
@@ -31,6 +36,12 @@ function mockWorkspaces(
 }
 
 describe("WorkspaceNotice", () => {
+  beforeEach(() => {
+    vi.mocked(useBackend).mockReturnValue({
+      backendUrl: "http://localhost:8000",
+    } as ReturnType<typeof useBackend>);
+  });
+
   afterEach(() => vi.resetAllMocks());
 
   it("says nothing while the workspaces are on their way", () => {
@@ -49,16 +60,24 @@ describe("WorkspaceNotice", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("points at an admin when no workspace takes new projects", () => {
+  it("explains how to create a workspace when none takes new projects", () => {
     mockWorkspaces([workspace({ isActive: false })]);
 
     render(<WorkspaceNotice />);
 
+    expect(screen.getByText("Projects cannot be created yet")).toBeVisible();
     expect(
-      screen.getByText(
-        "Projects cannot be created yet. Contact your Tangle Admin for help.",
-      ),
+      screen.getByText(/create one with Create Workspace in its API docs/),
     ).toBeVisible();
+    expect(
+      screen.getByText(/Otherwise, ask your Tangle admin\./),
+    ).toBeVisible();
+    const docsLink = screen.getByRole("link", {
+      name: /Open backend API docs/,
+    });
+    expect(docsLink).toHaveAttribute("href", "http://localhost:8000/docs");
+    expect(docsLink).toHaveAttribute("target", "_blank");
+    expect(docsLink).toHaveAttribute("rel", "noopener noreferrer");
   });
 
   it("says why the workspaces could not be loaded", () => {

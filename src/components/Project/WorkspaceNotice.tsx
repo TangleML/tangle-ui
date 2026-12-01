@@ -1,23 +1,42 @@
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Icon } from "@/components/ui/icon";
+import { Link } from "@/components/ui/link";
+import { Paragraph } from "@/components/ui/typography";
+import { useBackend } from "@/providers/BackendProvider";
 import { activeWorkspaces } from "@/services/projects/defaultWorkspace";
 import { useWorkspaces } from "@/services/projects/useWorkspaces";
 
 export function WorkspaceNotice() {
   const { data: workspaces, error } = useWorkspaces();
+  const { backendUrl } = useBackend();
 
-  const message = error
-    ? `Could not load workspaces, so a project cannot be created: ${error.message}`
-    : workspaces && activeWorkspaces(workspaces).length === 0
-      ? "Projects cannot be created yet. Contact your Tangle Admin for help."
-      : undefined;
+  if (error) {
+    return (
+      <Alert className="w-fit">
+        <Icon name="CircleExclamationPoint" />
+        <AlertDescription>
+          {`Could not load workspaces, so a project cannot be created: ${error.message}`}
+        </AlertDescription>
+      </Alert>
+    );
+  }
 
-  if (!message) return null;
+  if (!workspaces || activeWorkspaces(workspaces).length > 0) return null;
 
   return (
     <Alert className="w-fit">
       <Icon name="CircleExclamationPoint" />
-      <AlertDescription>{message}</AlertDescription>
+      <AlertTitle>Projects cannot be created yet</AlertTitle>
+      <AlertDescription>
+        <Paragraph size="sm" tone="subdued">
+          Every project belongs to a workspace, and there is no active workspace
+          yet. If you run your own backend, create one with Create Workspace in
+          its API docs. Otherwise, ask your Tangle admin.
+        </Paragraph>
+        <Link href={`${backendUrl}/docs`} external size="sm" variant="primary">
+          Open backend API docs
+        </Link>
+      </AlertDescription>
     </Alert>
   );
 }
