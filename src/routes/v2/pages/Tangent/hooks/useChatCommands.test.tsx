@@ -1,4 +1,3 @@
-import type { EmbedCommand } from "@tangent/embed-react";
 import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -67,8 +66,10 @@ const TRAIN = {
   archived: false,
 };
 
-function commandNamed(name: string): EmbedCommand {
-  const { result } = renderHook(() => useChatCommands("project-1"));
+function commandNamed(name: string, currentUserId = "first@example.com") {
+  const { result } = renderHook(() =>
+    useChatCommands("project-1", currentUserId),
+  );
   const command = result.current.find((candidate) => candidate.name === name);
   if (!command) throw new Error(`No /${name} command`);
   return command;
@@ -121,7 +122,10 @@ describe("useChatCommands", () => {
   it("starts each pipeline it's given, puts it in the chat, and reports the rest", async () => {
     fakes.submit.mockResolvedValue({ success: true, runId: "r-9" });
 
-    const text = await commandNamed("run").run("[p-1, nope]");
+    const text = await commandNamed("run").run(
+      "[p-1, nope]",
+      "first@example.com",
+    );
 
     expect(fakes.resolvePipeline).toHaveBeenCalledWith({
       source: "remote",
@@ -130,7 +134,10 @@ describe("useChatCommands", () => {
     });
     const [deps] = fakes.submit.mock.calls[0] as [BridgeDeps];
     expect(deps.getSpec()?.name).toBe("Train");
-    expect(Object.values(deps.getRunAnnotations?.() ?? {})).toEqual(["true"]);
+    expect(deps.getRunAnnotations?.()).toEqual({
+      "tangleml.com/project/id/project-1": "true",
+      requested_by: "first@example.com",
+    });
     expect(fakes.recordSessionRun).toHaveBeenCalledWith(
       "chat-1",
       "r-9",
@@ -141,13 +148,44 @@ describe("useChatCommands", () => {
     expect(text).toContain("- `nope`: not one of this project's pipelines");
   });
 
+  it.each([undefined, "guest@example.com"])(
+    "leaves the requester unset when the sender is %s",
+    async (authorId) => {
+      fakes.submit.mockResolvedValue({ success: true, runId: "r-1" });
+      await commandNamed("run").run("p-1", authorId);
+      const [deps] = fakes.submit.mock.calls[0] as [BridgeDeps];
+      expect(deps.getRunAnnotations?.()).not.toHaveProperty("requested_by");
+      expect(recordContribution).not.toHaveBeenCalled();
+    },
+  );
+
+  it("keeps overlapping requests with the people who sent them", async () => {
+    const first = Promise.withResolvers<{ success: boolean; runId: string }>();
+    fakes.submit
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValueOnce({ success: true, runId: "second" });
+    const a = commandNamed("run").run("p-1", "first@example.com");
+    await vi.waitFor(() => expect(fakes.submit).toHaveBeenCalledOnce());
+    await commandNamed("run", "second@example.com").run(
+      "p-1",
+      "second@example.com",
+    );
+    first.resolve({ success: true, runId: "first" });
+    await a;
+    expect(
+      fakes.submit.mock.calls.map(
+        ([deps]: [BridgeDeps]) => deps.getRunAnnotations?.()?.requested_by,
+      ),
+    ).toEqual(["first@example.com", "second@example.com"]);
+  });
+
   it("reports why the backend didn't start a pipeline", async () => {
     fakes.submit.mockResolvedValue({
       success: false,
       error: "A required input has no value.",
     });
 
-    const text = await commandNamed("run").run("p-1");
+    const text = await commandNamed("run").run("p-1", "first@example.com");
 
     expect(text).toContain("`p-1` (Train): A required input has no value.");
     expect(fakes.recordSessionRun).not.toHaveBeenCalled();

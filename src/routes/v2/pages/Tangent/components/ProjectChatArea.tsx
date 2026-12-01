@@ -26,7 +26,7 @@ export const ProjectChatArea = observer(function ProjectChatArea() {
   const references = useChatReferences(store.projectId);
   const { createdBy } = useProjectAuthor();
   const recordContribution = useRecordProjectContribution();
-  const commands = useChatCommands(store.projectId);
+  const commands = useChatCommands(store.projectId, createdBy);
   const refreshSessionResources = useRefreshSessionResources();
   const activeSessionId = store.activeSessionId;
 
