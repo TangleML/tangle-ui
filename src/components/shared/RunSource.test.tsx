@@ -28,6 +28,18 @@ describe("getRunSourceMessage", () => {
     expect(getRunSourceMessage("tangent")).toBe("Submitted by a Tangent agent");
   });
 
+  it.each(["tangent", "tangent-ui"])(
+    "names the person who requested a %s run",
+    (source) => {
+      expect(getRunSourceMessage(source, "person@example.com")).toBe(
+        "Submitted by person@example.com via Tangent",
+      );
+      expect(getRunSourceMessage("web-app", "person@example.com")).toBe(
+        "Submitted via the Tangle web app",
+      );
+    },
+  );
+
   /** Anything may submit a run, so the map is a reader's vocabulary. */
   it("falls back for a submitter it has never heard of", () => {
     expect(getRunSourceMessage("some-future-tool")).toBe(
