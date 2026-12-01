@@ -12,7 +12,7 @@ RUN corepack enable
 RUN apk add --no-cache git
 
 # Leverage caching by installing dependencies first
-COPY package.json pnpm-lock.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 
 # Copy the rest of the application code and build for production
