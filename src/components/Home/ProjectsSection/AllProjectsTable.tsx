@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { PaginationControls } from "@/components/shared/PaginationControls";
 import { ResizableTableHeader } from "@/components/shared/ResizableTableHeader";
@@ -19,6 +19,8 @@ const COLUMNS = [
 
 export function AllProjectsTable() {
   const [pageTokens, setPageTokens] = useState<string[]>([]);
+  const tableContainer = useRef<HTMLDivElement>(null);
+  const [pageHeight, setPageHeight] = useState<number>();
   const page = useProjects({ pageSize: 10, pageToken: pageTokens.at(-1) });
   const projects = page.data?.items ?? [];
   const nextPageToken = page.data?.nextPageToken;
@@ -33,31 +35,41 @@ export function AllProjectsTable() {
 
   return (
     <BlockStack gap="4" className="min-w-0 w-full">
-      <Table
-        aria-label="All projects"
-        aria-busy={page.isFetching}
-        className="min-w-[680px] table-fixed"
+      <div
+        ref={tableContainer}
+        className="w-full"
+        style={{ minHeight: currentPage > 1 ? pageHeight : undefined }}
       >
-        <ResizableTableHeader columns={COLUMNS} actionsClassName="w-12" />
-        <TableBody>
-          {message ? (
-            <TableRow>
-              <TableCell
-                colSpan={COLUMNS.length + 1}
-                className="whitespace-normal text-center"
-              >
-                <Text size="sm" tone="subdued">
-                  {message}
-                </Text>
-              </TableCell>
-            </TableRow>
-          ) : (
-            projects.map((project) => (
-              <ProjectCard key={project.id} project={project} layout="table" />
-            ))
-          )}
-        </TableBody>
-      </Table>
+        <Table
+          aria-label="All projects"
+          aria-busy={page.isFetching}
+          className="min-w-[680px] table-fixed"
+        >
+          <ResizableTableHeader columns={COLUMNS} actionsClassName="w-12" />
+          <TableBody>
+            {message ? (
+              <TableRow>
+                <TableCell
+                  colSpan={COLUMNS.length + 1}
+                  className="whitespace-normal text-center"
+                >
+                  <Text size="sm" tone="subdued">
+                    {message}
+                  </Text>
+                </TableCell>
+              </TableRow>
+            ) : (
+              projects.map((project) => (
+                <ProjectCard
+                  key={project.id}
+                  project={project}
+                  layout="table"
+                />
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
       {(currentPage > 1 || nextPageToken) && (
         <nav aria-label="All projects pagination" className="w-full">
           <PaginationControls
@@ -66,7 +78,11 @@ export function AllProjectsTable() {
             hasNextPage={Boolean(nextPageToken)}
             disabled={page.isFetching}
             onNextPage={() => {
-              if (nextPageToken) setPageTokens([...pageTokens, nextPageToken]);
+              if (!nextPageToken) return;
+              setPageHeight(
+                tableContainer.current?.getBoundingClientRect().height,
+              );
+              setPageTokens([...pageTokens, nextPageToken]);
             }}
             onPreviousPage={() => setPageTokens(pageTokens.slice(0, -1))}
             onReset={() => setPageTokens([])}
