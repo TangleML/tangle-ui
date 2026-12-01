@@ -236,6 +236,36 @@ describe("ProjectsSection", () => {
     ).toBeNull();
   });
 
+  it("keeps the visible results area in place when switching to a shorter workspace list", async () => {
+    mockPagedDirectory();
+    const user = userEvent.setup();
+    renderSection();
+
+    const table = within(screen.getByRole("table", { name: "All projects" }));
+    await table.findByRole("link", { name: "Archived project 1" });
+    const results = screen.getByRole("navigation", {
+      name: "All projects pagination",
+    }).parentElement!;
+    vi.spyOn(results, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, window.innerHeight - 240, 900, 600),
+    );
+    const filteredPage = Promise.withResolvers<typeof directoryPage>();
+    vi.mocked(listProjects).mockReturnValueOnce(filteredPage.promise);
+
+    await user.click(
+      screen.getByRole("combobox", { name: "Filter by workspace" }),
+    );
+    await user.click(screen.getByRole("option", { name: workspace.name }));
+    await table.findByText("Loading projects…");
+    expect(table.queryByRole("link")).toBeNull();
+    expect(results).toHaveStyle({ minHeight: "240px" });
+
+    filteredPage.resolve(directoryPage);
+    await table.findByRole("link", { name: otherProject.name });
+    expect(table.getAllByRole("link")).toHaveLength(1);
+    expect(results).toHaveStyle({ minHeight: "240px" });
+  });
+
   it("combines creator and workspace filters and resets the cursor when filters change", async () => {
     mockPagedDirectory();
     vi.mocked(useWorkspaces).mockReturnValue({

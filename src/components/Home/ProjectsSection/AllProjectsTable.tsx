@@ -38,8 +38,8 @@ export function AllProjectsTable() {
   const [userInput, setUserInput, resetUserInput] =
     useDebouncedSearchValue(setUser);
   const [pageTokens, setPageTokens] = useState<string[]>([]);
-  const tableContainer = useRef<HTMLDivElement>(null);
-  const [pageHeight, setPageHeight] = useState<number>();
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const [minResultsHeight, setMinResultsHeight] = useState<number>();
   const creator = user.trim();
   const me = creator === "me";
   const waitingForCreator =
@@ -59,10 +59,20 @@ export function AllProjectsTable() {
   const currentPage = pageTokens.length + 1;
   const isBusy = waitingForCreator || page.isFetching;
 
+  function resetPageForFilter() {
+    const bounds = resultsRef.current?.getBoundingClientRect();
+    if (bounds) {
+      // Keep the visible part of the results in place while their count changes.
+      const visibleBottom = Math.min(bounds.bottom, window.innerHeight);
+      setMinResultsHeight(Math.max(0, visibleBottom - bounds.top));
+    }
+    setPageTokens([]);
+  }
+
   function applyUser(value: string) {
     resetUserInput(value);
     setUser(value);
-    setPageTokens([]);
+    resetPageForFilter();
   }
 
   let message: string | undefined;
@@ -87,7 +97,7 @@ export function AllProjectsTable() {
             value={userInput || undefined}
             onChange={(value) => {
               setUserInput(value ?? "");
-              setPageTokens([]);
+              resetPageForFilter();
             }}
             onClear={() => applyUser("")}
             onSetMe={() => applyUser("me")}
@@ -96,7 +106,7 @@ export function AllProjectsTable() {
             value={workspaceId ?? "all"}
             onValueChange={(id) => {
               setWorkspaceId(id === "all" ? undefined : id);
-              setPageTokens([]);
+              resetPageForFilter();
             }}
           >
             <SelectTrigger aria-label="Filter by workspace" className="w-44">
@@ -129,9 +139,9 @@ export function AllProjectsTable() {
         </InlineStack>
       </div>
       <div
-        ref={tableContainer}
-        className="w-full"
-        style={{ minHeight: currentPage > 1 ? pageHeight : undefined }}
+        ref={resultsRef}
+        className="flex w-full flex-col gap-4"
+        style={{ minHeight: minResultsHeight }}
       >
         <Table
           aria-label="All projects"
@@ -162,26 +172,26 @@ export function AllProjectsTable() {
             )}
           </TableBody>
         </Table>
+        {(currentPage > 1 || nextPageToken) && (
+          <nav aria-label="All projects pagination" className="mt-auto w-full">
+            <PaginationControls
+              currentPage={currentPage}
+              hasPreviousPage={currentPage > 1}
+              hasNextPage={Boolean(nextPageToken)}
+              disabled={isBusy}
+              onNextPage={() => {
+                if (!nextPageToken) return;
+                setMinResultsHeight(
+                  resultsRef.current?.getBoundingClientRect().height,
+                );
+                setPageTokens([...pageTokens, nextPageToken]);
+              }}
+              onPreviousPage={() => setPageTokens(pageTokens.slice(0, -1))}
+              onReset={() => setPageTokens([])}
+            />
+          </nav>
+        )}
       </div>
-      {(currentPage > 1 || nextPageToken) && (
-        <nav aria-label="All projects pagination" className="w-full">
-          <PaginationControls
-            currentPage={currentPage}
-            hasPreviousPage={currentPage > 1}
-            hasNextPage={Boolean(nextPageToken)}
-            disabled={isBusy}
-            onNextPage={() => {
-              if (!nextPageToken) return;
-              setPageHeight(
-                tableContainer.current?.getBoundingClientRect().height,
-              );
-              setPageTokens([...pageTokens, nextPageToken]);
-            }}
-            onPreviousPage={() => setPageTokens(pageTokens.slice(0, -1))}
-            onReset={() => setPageTokens([])}
-          />
-        </nav>
-      )}
     </BlockStack>
   );
 }
