@@ -92,6 +92,12 @@ describe("TangentChatPane", () => {
       `${window.location.origin}/tangent/p?session=s&message=m`,
     );
     expect(agentLink).toBe(`${primeLink}&agent=a`);
+    const getMessageLink = Reflect.get(agent, "getMessageLink");
+    const otherPrime = `${window.location.origin}/tangent/p?session=other&message=mention`;
+    expect(getMessageLink("mention", { sessionId: "other" })).toBe(otherPrime);
+    expect(
+      getMessageLink("mention", { sessionId: "other", agentId: "research" }),
+    ).toBe(`${otherPrime}&agent=research`);
 
     rerender(
       <TangentChatPane

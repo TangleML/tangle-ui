@@ -11,6 +11,7 @@ vi.mock("@/routes/v2/pages/Tangent/context/TangentProjectContext", () => ({
   useTangentProject: () => ({
     openWorkareaTarget,
     activeSessionId: "session-1",
+    projectId: "project-1",
   }),
 }));
 
@@ -35,6 +36,39 @@ function anchorProps(
     ...overrides,
   };
 }
+
+describe("message sources", () => {
+  const Message = tangentAnchorProtocols.message;
+
+  it("links to the original message in the current project", () => {
+    render(
+      <Message
+        {...anchorProps({
+          path: "old-session/original%20message",
+          label: "Earlier decision",
+        })}
+      />,
+    );
+    const url = new URL(
+      screen
+        .getByRole("link", { name: "Earlier decision" })
+        .getAttribute("href")!,
+    );
+    expect(url.pathname).toBe("/tangent/project-1");
+    expect(url.searchParams.get("session")).toBe("old-session");
+    expect(url.searchParams.get("message")).toBe("original message");
+  });
+
+  it("leaves an incomplete source as text", () => {
+    render(
+      <Message
+        {...anchorProps({ path: "old-session", label: "Earlier decision" })}
+      />,
+    );
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByText("Earlier decision")).toBeInTheDocument();
+  });
+});
 
 describe("tangentAnchorProtocols run anchor", () => {
   beforeEach(() => {

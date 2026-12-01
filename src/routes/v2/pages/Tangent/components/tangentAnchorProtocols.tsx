@@ -3,6 +3,8 @@ import type {
   AnchorProtocolProps,
 } from "@tangent/embed-react";
 
+import { Link } from "@/components/ui/link";
+import { useTangentProject } from "@/routes/v2/pages/Tangent/context/TangentProjectContext";
 import { useOpenWorkareaTarget } from "@/routes/v2/pages/Tangent/hooks/useOpenWorkareaTarget";
 import { chatAnchorProtocols } from "@/routes/v2/shared/components/AiChat/components/chatAnchorProtocols";
 import { ChatEntityChip } from "@/routes/v2/shared/components/AiChat/components/ChatEntityChip";
@@ -14,6 +16,7 @@ import {
   isWorkareaTargetString,
   parseWorkareaTarget,
 } from "@/services/projects/resourceTarget";
+import { getProjectUrl } from "@/utils/URL";
 
 function runTarget(path: string): WorkareaTarget | undefined {
   const candidate = `run://${path}`;
@@ -57,6 +60,20 @@ function decodedLinkAddress(href: string): string {
   });
 }
 
+function MessageAnchor({ path, label }: AnchorProtocolProps) {
+  const { projectId } = useTangentProject();
+  const [session, message, extra] = path.split("/");
+  if (!session || !message || extra !== undefined) return label;
+  const href = getProjectUrl(projectId, decodedLinkAddress(session), {
+    messageId: decodedLinkAddress(message),
+  });
+  return (
+    <Link href={href} size="sm">
+      {label}
+    </Link>
+  );
+}
+
 function WorkareaTargetAnchor({ href, protocol, label }: AnchorProtocolProps) {
   const open = useOpenWorkareaTarget({ fromChat: true });
   const address = decodedLinkAddress(href);
@@ -81,6 +98,7 @@ function WorkareaTargetAnchor({ href, protocol, label }: AnchorProtocolProps) {
 export const tangentAnchorProtocols: AnchorProtocolMap = {
   ...chatAnchorProtocols,
   run: RunAnchor,
+  message: MessageAnchor,
   pipeline: WorkareaTargetAnchor,
   document: WorkareaTargetAnchor,
 };
