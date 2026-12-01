@@ -4,6 +4,10 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./projectResourcesService");
+const record = vi.hoisted(() => vi.fn());
+vi.mock("./useProjectContributors", () => ({
+  useRecordProjectContribution: () => record,
+}));
 
 let backend = { configured: true, available: true };
 vi.mock("@/providers/BackendProvider", () => ({
@@ -158,6 +162,7 @@ describe("project resource mutation hooks", () => {
       await result.current.mutateAsync({ entity: "pipeline" });
     });
 
+    expect(record).not.toHaveBeenCalled();
     expect(invalidate).toHaveBeenCalledWith({
       queryKey: ["projects", "p1", "resources"],
     });
@@ -165,6 +170,27 @@ describe("project resource mutation hooks", () => {
       queryKey: ["projects", "p1"],
       exact: true,
     });
+  });
+
+  it("records a deliberate resource attachment only after it succeeds", async () => {
+    const create = vi.mocked(projectResourcesService.createProjectResource);
+    create
+      .mockRejectedValueOnce(new Error("failed"))
+      .mockResolvedValueOnce(resource);
+    const { result } = renderHook(
+      () => useCreateProjectResource("p1", { recordContribution: true }),
+      { wrapper: wrapperFor(makeClient()) },
+    );
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({ entity: "document" }),
+      ).rejects.toThrow("failed");
+    });
+    expect(record).not.toHaveBeenCalled();
+    await act(async () => {
+      await result.current.mutateAsync({ entity: "document" });
+    });
+    expect(record).toHaveBeenCalledExactlyOnceWith("p1");
   });
 
   it("useUpdateProjectResource refreshes the resources and the project", async () => {

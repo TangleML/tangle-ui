@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import { createElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { CHAT_TAB_VALUE } from "@/routes/v2/pages/Tangent/store/TangentProjectStore";
@@ -14,13 +15,12 @@ vi.mock("@tangent/embed-react", () => ({
     agentId?: string;
     autoFocus?: boolean;
     onResourcesChange?: () => void;
-  }) => (
-    <div
-      data-testid={agentId ? `chat-${agentId}` : "chat-prime"}
-      data-autofocus={String(Boolean(autoFocus))}
-      onClick={() => onResourcesChange?.()}
-    />
-  ),
+  }) =>
+    createElement("tangent-chat", {
+      "data-testid": agentId ? `chat-${agentId}` : "chat-prime",
+      "data-autofocus": String(Boolean(autoFocus)),
+      onClick: () => onResourcesChange?.(),
+    }),
 }));
 
 const noop = () => undefined;
@@ -28,6 +28,7 @@ const noop = () => undefined;
 function renderPane(
   activeTab = CHAT_TAB_VALUE,
   onResourcesChange: () => void = noop,
+  onPromptAuthor?: (authorId: string) => void,
 ) {
   return render(
     <TangentChatPane
@@ -37,6 +38,7 @@ function renderPane(
       onTabChange={noop}
       onCloseTab={noop}
       onResourcesChange={onResourcesChange}
+      onPromptAuthor={onPromptAuthor}
     />,
   );
 }
@@ -63,6 +65,34 @@ describe("TangentChatPane", () => {
       "data-autofocus",
       "false",
     );
+  });
+
+  it("reads the identified sender from the local chat and ignores unsigned prompts and broadcasts", () => {
+    const onAuthor = vi.fn();
+    renderPane("agent-1", noop, onAuthor);
+    const chat = screen.getByTestId("chat-agent-1");
+    fireEvent(
+      chat,
+      new CustomEvent("resources-change", {
+        bubbles: true,
+        detail: { authorId: "observer" },
+      }),
+    );
+    fireEvent(
+      chat,
+      new CustomEvent("send-prompt", {
+        bubbles: true,
+        detail: { content: "old shell" },
+      }),
+    );
+    fireEvent(
+      chat,
+      new CustomEvent("send-prompt", {
+        bubbles: true,
+        detail: { content: "hello", authorId: "writer" },
+      }),
+    );
+    expect(onAuthor).toHaveBeenCalledExactlyOnceWith("writer");
   });
 
   it("hears of a change once, from Prime's chat, when every chat of the session reports it", () => {

@@ -26,6 +26,7 @@ import type {
 } from "./types";
 import { ProjectsQueryKeys, WorkspacesQueryKeys } from "./types";
 import { updateProjectMetadata } from "./updateProjectMetadata";
+import { useRecordProjectContribution } from "./useProjectContributors";
 
 export function useProjects(
   params: ListProjectsParams = {},
@@ -114,12 +115,22 @@ export function useCreateProject() {
 }
 
 export function useUpdateProject() {
+  const record = useRecordProjectContribution();
   const queryClient = useQueryClient();
   const notify = useToastNotification();
 
   return useMutation({
-    mutationFn: ({ id, input }: { id: string; input: UpdateProjectInput }) =>
-      updateProject(id, input),
+    mutationFn: async ({
+      id,
+      input,
+    }: {
+      id: string;
+      input: UpdateProjectInput;
+    }) => {
+      const project = await updateProject(id, input);
+      record(id);
+      return project;
+    },
     onSuccess: (_project, { id }) => {
       void queryClient.invalidateQueries({
         queryKey: ProjectsQueryKeys.All(),

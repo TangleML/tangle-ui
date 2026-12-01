@@ -24,7 +24,9 @@ export function AddDocumentDialog({
   open,
   onOpenChange,
 }: AddDocumentDialogProps) {
-  const createResource = useCreateProjectResource(projectId);
+  const createResource = useCreateProjectResource(projectId, {
+    recordContribution: true,
+  });
   const notify = useToastNotification();
   const { track } = useAnalytics();
 

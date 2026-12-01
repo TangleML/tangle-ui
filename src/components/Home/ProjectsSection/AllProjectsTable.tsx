@@ -33,6 +33,7 @@ const COLUMNS = [
 export function AllProjectsTable() {
   const { data: workspaces } = useWorkspaces();
   const author = useProjectAuthor();
+  const [mine, setMine] = useState(false);
   const [workspaceId, setWorkspaceId] = useState<string>();
   const [user, setUser] = useState("");
   const [userInput, setUserInput, resetUserInput] =
@@ -41,10 +42,11 @@ export function AllProjectsTable() {
   const creator = user.trim();
   const me = creator === "me";
   const waitingForCreator =
-    userInput.trim() !== creator || (me && author.isPending);
-  const missingAuthor = me && !author.createdBy;
+    userInput.trim() !== creator || ((me || mine) && author.isPending);
+  const missingAuthor = (me || mine) && !author.createdBy;
   const page = useProjects(
     {
+      myProjectsFor: mine ? author.createdBy : undefined,
       createdBy: me ? author.createdBy : creator || undefined,
       workspaceId,
       pageSize: 10,
@@ -70,7 +72,7 @@ export function AllProjectsTable() {
   else if (page.error) message = page.error.message;
   else if (projects.length === 0) {
     if (currentPage > 1) message = "No projects on this page.";
-    else if (workspaceId || creator)
+    else if (workspaceId || creator || mine)
       message = "No projects match these filters.";
     else message = "No projects yet.";
   }
@@ -80,6 +82,17 @@ export function AllProjectsTable() {
     <BlockStack gap="4" className="min-w-0 w-full">
       <div role="search" aria-label="Project filters" className="w-full">
         <InlineStack gap="2" blockAlign="center">
+          <Button
+            variant={mine ? "secondary" : "outline"}
+            aria-pressed={mine}
+            size="sm"
+            onClick={() => {
+              setMine(!mine);
+              setPageTokens([]);
+            }}
+          >
+            My projects
+          </Button>
           <CreatedByFilter
             value={userInput || undefined}
             onChange={(value) => {
@@ -109,13 +122,14 @@ export function AllProjectsTable() {
               ))}
             </SelectContent>
           </Select>
-          {(userInput || workspaceId) && (
+          {(userInput || workspaceId || mine) && (
             <Button
               variant="ghost"
               size="sm"
               aria-label="Clear all filters"
               onClick={() => {
                 applyUser("");
+                setMine(false);
                 setWorkspaceId(undefined);
               }}
             >

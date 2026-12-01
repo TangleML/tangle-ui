@@ -128,7 +128,10 @@ function mockPagedDirectory() {
   const projects = [project, otherProject, ...archivedProjects];
   vi.mocked(listProjects).mockImplementation(async (params = {}) => {
     const matching = projects.filter(
-      ({ createdBy, workspaceId }) =>
+      ({ id, createdBy, workspaceId }) =>
+        (!params.myProjectsFor ||
+          id === project.id ||
+          id === otherProject.id) &&
         (!params.createdBy || createdBy === params.createdBy) &&
         (!params.workspaceId || workspaceId === params.workspaceId),
     );
@@ -226,6 +229,34 @@ describe("ProjectsSection", () => {
     expect(
       table.queryByRole("link", { name: "Archived project 11" }),
     ).toBeNull();
+  });
+
+  it("shows work on a teammate's project in My projects and keeps the creator filter separate", async () => {
+    mockPagedDirectory();
+    const user = userEvent.setup();
+    renderSection();
+    const table = within(screen.getByRole("table"));
+    await table.findByRole("link", { name: "Archived project 1" });
+    await user.click(screen.getByRole("button", { name: "My projects" }));
+    await waitFor(() =>
+      expect(
+        table.queryByRole("link", { name: "Archived project 1" }),
+      ).toBeNull(),
+    );
+    expect(
+      await table.findByRole("link", { name: "Forecasting" }),
+    ).toBeVisible();
+    expect(listProjects).toHaveBeenLastCalledWith(
+      expect.objectContaining({ myProjectsFor: project.createdBy }),
+      backendUrl,
+    );
+    await user.click(screen.getByRole("button", { name: "Me" }));
+    await waitFor(() =>
+      expect(table.queryByRole("link", { name: "Forecasting" })).toBeNull(),
+    );
+    expect(
+      await table.findByRole("link", { name: "Churn model" }),
+    ).toBeVisible();
   });
 
   it("combines creator and workspace filters and resets the cursor when filters change", async () => {

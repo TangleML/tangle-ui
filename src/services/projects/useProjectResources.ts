@@ -26,6 +26,7 @@ import type {
   UpdateResourceInput,
 } from "./types";
 import { ProjectResourcesQueryKeys, ProjectsQueryKeys } from "./types";
+import { useRecordProjectContribution } from "./useProjectContributors";
 
 /**
  * `ProjectsQueryKeys.Id` is a prefix of the project's resources *and* its runs,
@@ -129,13 +130,20 @@ export function useProjectResource(
   });
 }
 
-export function useCreateProjectResource(projectId: string) {
+export function useCreateProjectResource(
+  projectId: string,
+  { recordContribution = false } = {},
+) {
+  const record = useRecordProjectContribution();
   const queryClient = useQueryClient();
   const notify = useToastNotification();
 
   return useMutation({
-    mutationFn: (input: CreateResourceInput) =>
-      createProjectResource(projectId, input),
+    mutationFn: async (input: CreateResourceInput) => {
+      const resource = await createProjectResource(projectId, input);
+      if (recordContribution) record(projectId);
+      return resource;
+    },
     onSuccess: () => {
       invalidateProjectResources(queryClient, projectId);
     },
@@ -147,17 +155,22 @@ export function useCreateProjectResource(projectId: string) {
 
 /** For a caller that only learns the project as it adds — a "which project?" dialog. */
 export function useAddResourceToProject() {
+  const record = useRecordProjectContribution();
   const queryClient = useQueryClient();
   const notify = useToastNotification();
 
   return useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       projectId,
       input,
     }: {
       projectId: string;
       input: CreateResourceInput;
-    }) => createProjectResource(projectId, input),
+    }) => {
+      const resource = await createProjectResource(projectId, input);
+      record(projectId);
+      return resource;
+    },
     onSuccess: (_resource, { projectId }) => {
       invalidateProjectResources(queryClient, projectId);
     },
@@ -167,18 +180,30 @@ export function useAddResourceToProject() {
   });
 }
 
-export function useUpdateProjectResource(projectId: string) {
+export function useUpdateProjectResource(
+  projectId: string,
+  { recordContribution = false } = {},
+) {
+  const record = useRecordProjectContribution();
   const queryClient = useQueryClient();
   const notify = useToastNotification();
 
   return useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       resourceId,
       input,
     }: {
       resourceId: string;
       input: UpdateResourceInput;
-    }) => updateProjectResource(projectId, resourceId, input),
+    }) => {
+      const resource = await updateProjectResource(
+        projectId,
+        resourceId,
+        input,
+      );
+      if (recordContribution) record(projectId);
+      return resource;
+    },
     onSuccess: (resource) => {
       queryClient.setQueryData(
         ProjectResourcesQueryKeys.Id(projectId, resource.id),

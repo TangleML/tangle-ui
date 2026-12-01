@@ -49,7 +49,7 @@ describe("useReachableProjects", () => {
     renderHook(() => useReachableProjects());
 
     expect(useProjects).toHaveBeenCalledWith(
-      expect.objectContaining({ createdBy: "ada@example.com" }),
+      expect.objectContaining({ myProjectsFor: "ada@example.com" }),
       expect.anything(),
     );
   });

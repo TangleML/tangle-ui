@@ -7,6 +7,7 @@ import {
   ProjectDescriptionField,
   ProjectInstructionsField,
 } from "@/components/Project/ProjectAbout";
+import { ProjectContributors } from "@/components/Project/ProjectContributors";
 import { ProjectWorkspaceLabel } from "@/components/Project/ProjectWorkspaceLabel";
 import { Button } from "@/components/ui/button";
 import {
@@ -169,7 +170,12 @@ export const ProjectSettingsDialog = observer(function ProjectSettingsDialog({
             </SettingsGroup>
           )}
 
-          {project && <ProjectHistory project={project} />}
+          {project && (
+            <>
+              <ProjectContributors projectId={project.id} />
+              <ProjectHistory project={project} />
+            </>
+          )}
         </DialogContent>
       </Dialog>
 

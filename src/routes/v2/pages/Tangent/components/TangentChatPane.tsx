@@ -29,6 +29,7 @@ interface TangentChatPaneProps {
   commands?: EmbedCommand[];
   onOpenArtifact?: (url: string, title: string) => void;
   onSendPrompt?: (content: string) => void;
+  onPromptAuthor?: (authorId: string) => void;
   onError?: (message: string) => void;
   onResourcesChange?: () => void;
   headerAction?: ReactNode;
@@ -51,12 +52,32 @@ export function TangentChatPane({
   commands,
   onOpenArtifact,
   onSendPrompt,
+  onPromptAuthor,
   onError,
   onResourcesChange,
   headerAction,
 }: TangentChatPaneProps) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div
+      className="flex min-h-0 flex-1 flex-col"
+      ref={(element) => {
+        if (!element || !onPromptAuthor) return;
+        // The pinned React wrapper forwards only the text of a submitted prompt.
+        const onSend = (event: Event) => {
+          if (
+            !(event.target instanceof HTMLElement) ||
+            event.target.localName !== "tangent-chat"
+          )
+            return;
+          const authorId = (event as CustomEvent<{ authorId?: string }>).detail
+            ?.authorId;
+          if (typeof authorId === "string" && authorId)
+            onPromptAuthor(authorId);
+        };
+        element.addEventListener("send-prompt", onSend);
+        return () => element.removeEventListener("send-prompt", onSend);
+      }}
+    >
       <Tabs
         value={activeTab}
         onValueChange={onTabChange}

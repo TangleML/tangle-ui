@@ -9,6 +9,7 @@ import type {
 
 vi.mock("@/api/sdk.gen");
 
+import { client } from "@/api/client.gen";
 import * as apiSdk from "@/api/sdk.gen";
 
 import { ProjectsApiError, WorkspacesApiError } from "./errors";
@@ -152,6 +153,68 @@ describe("projectsService", () => {
       updatedAt: new Date("2024-02-03T04:05:06Z"),
       resourceCounts: { pipeline: 2, agent_session: 1 },
     });
+  });
+
+  it("asks for the signed-in user's projects without sending their ID", async () => {
+    const get = vi.spyOn(client, "get").mockResolvedValueOnce(
+      createMockApiResponse({
+        projects: [projectSummaryDto],
+        total_count: 8,
+        next_page_token: "page",
+      }),
+    );
+    const page = await listProjects(
+      {
+        myProjectsFor: "someone",
+        createdBy: "another",
+        workspaceId: "w",
+        pageToken: "next",
+      },
+      "https://backend.example",
+    );
+    expect(get).toHaveBeenCalledWith({
+      url: "/api/users/me/projects",
+      baseUrl: "https://backend.example",
+      query: {
+        workspace_id: "w",
+        created_by: "another",
+        page_token: "next",
+        page_size: undefined,
+      },
+    });
+    expect(page).toMatchObject({
+      items: [{ id: "p1" }],
+      nextPageToken: "page",
+      totalCount: 8,
+    });
+    get.mockRestore();
+  });
+
+  it("preserves the creator list on older servers without silently broadening a filtered or refused request", async () => {
+    const get = vi
+      .spyOn(client, "get")
+      .mockResolvedValue(createMockApiErrorResponse(404));
+    vi.mocked(apiSdk.listProjectsApiProjectsGet).mockResolvedValue(
+      createMockApiResponse({ projects: [], total_count: 0 }),
+    );
+    await listProjects({ myProjectsFor: "someone", workspaceId: "w" });
+    expect(apiSdk.listProjectsApiProjectsGet).toHaveBeenCalledWith({
+      query: expect.objectContaining({
+        workspace_id: "w",
+        created_by: "someone",
+      }),
+    });
+    const empty = await listProjects({
+      myProjectsFor: "someone",
+      createdBy: "another",
+    });
+    expect(empty.totalCount).toBe(0);
+    get.mockResolvedValueOnce(createMockApiErrorResponse(403));
+    await expect(
+      listProjects({ myProjectsFor: "someone" }),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(apiSdk.listProjectsApiProjectsGet).toHaveBeenCalledTimes(1);
+    get.mockRestore();
   });
 
   it("defaults nextPageToken to null when absent", async () => {
