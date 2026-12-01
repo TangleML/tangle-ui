@@ -283,7 +283,10 @@ export function TangentProjectAgentProvider({
               attach: (input) => createProjectResource(store.projectId, input),
             });
             await refreshProjectResources();
-            return { pipelineName: file.storageKey, fileId: file.id };
+            return {
+              pipelineName: file.storageKey,
+              target: pipelineFileTarget(file),
+            };
           },
           readSessionResource: async (uri) => {
             const read = readSessionResourceRef.current;
