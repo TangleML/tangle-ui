@@ -2,6 +2,8 @@ import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useFlagValue } from "@/components/shared/Settings/useFlags";
+import { WorkspacesApiError } from "@/services/projects/errors";
+import { useWorkspaces } from "@/services/projects/useWorkspaces";
 
 import { DashboardProjectsView } from "./DashboardProjectsView";
 
@@ -16,6 +18,10 @@ vi.mock("@/components/shared/Settings/useFlags", () => {
   };
 });
 
+vi.mock("@/services/projects/useWorkspaces", () => ({
+  useWorkspaces: vi.fn(),
+}));
+
 vi.mock("@/components/Home/ProjectsSection/ProjectsSection", () => ({
   ProjectsSection: () => null,
 }));
@@ -28,6 +34,13 @@ function mockFlags(flags: Record<string, boolean>) {
   vi.mocked(useFlagValue).mockImplementation((flag) => flags[flag] ?? false);
 }
 
+function mockWorkspacesError(error: Error | null) {
+  vi.mocked(useWorkspaces).mockReturnValue({
+    data: undefined,
+    error,
+  } as unknown as ReturnType<typeof useWorkspaces>);
+}
+
 describe("DashboardProjectsView", () => {
   afterEach(() => {
     vi.resetAllMocks();
@@ -36,6 +49,7 @@ describe("DashboardProjectsView", () => {
   describe("with Tangent", () => {
     beforeEach(() => {
       mockFlags({ "tangent-shell": true });
+      mockWorkspacesError(null);
     });
 
     /**
@@ -64,12 +78,40 @@ describe("DashboardProjectsView", () => {
           Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
     });
+
+    /**
+     * The projects section explains a backend without the Projects API, and a
+     * prompt that can never start a session there would only say it again.
+     */
+    it("offers no session to start on a backend without the Projects API", () => {
+      mockWorkspacesError(
+        new WorkspacesApiError("Failed to list workspaces", 404),
+      );
+
+      render(<DashboardProjectsView />);
+
+      expect(screen.queryByLabelText("Start a new session")).toBeNull();
+      expect(
+        screen.getByRole("heading", { level: 2, name: "Projects" }),
+      ).toBeInTheDocument();
+    });
+
+    it("keeps the prompt when the workspaces fail for another reason", () => {
+      mockWorkspacesError(
+        new WorkspacesApiError("Failed to list workspaces", 500),
+      );
+
+      render(<DashboardProjectsView />);
+
+      expect(screen.getByLabelText("Start a new session")).toBeInTheDocument();
+    });
   });
 
   /** Without the agent there is no session to start, and nothing to start it from. */
   describe("without Tangent", () => {
     beforeEach(() => {
       mockFlags({ "tangent-shell": false });
+      mockWorkspacesError(null);
     });
 
     it("presents itself as Projects", () => {

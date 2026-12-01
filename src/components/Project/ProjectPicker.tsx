@@ -16,12 +16,14 @@ import { Icon } from "@/components/ui/icon";
 import { InlineStack } from "@/components/ui/layout";
 import { Spinner } from "@/components/ui/spinner";
 import { Text } from "@/components/ui/typography";
+import { isProjectsApiUnavailable } from "@/services/projects/errors";
 import type { ProjectPipelineRef } from "@/services/projects/pipelineResource";
 import { usePipelineProjects } from "@/services/projects/usePipelineProjects";
 import { tracking } from "@/utils/tracking";
 
 import { AddToProjectDialog } from "./AddToProjectDialog";
 import { NO_PROJECT, projectOptions } from "./projectOptions";
+import { PROJECTS_API_UNAVAILABLE } from "./ProjectsApiUnavailableNotice";
 import { useConfirmedResourceRemoval } from "./useConfirmedResourceRemoval";
 import { useRunProjectContext } from "./useRunProjectContext";
 
@@ -118,7 +120,9 @@ export function ProjectPicker({ pipeline }: ProjectPickerProps) {
                 aria-hidden="true"
               />
               <Text size="xs" tone="critical">
-                {`Could not look up this pipeline's projects.`}
+                {isProjectsApiUnavailable(error)
+                  ? `${PROJECTS_API_UNAVAILABLE}.`
+                  : `Could not look up this pipeline's projects.`}
               </Text>
             </InlineStack>
           )}

@@ -1,8 +1,10 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { pointerTo } from "@/services/localPipelines/localPipelinesService";
+import { ProjectsApiError } from "@/services/projects/errors";
 import type { ProjectPipelineRef } from "@/services/projects/pipelineResource";
 import { useAddResourceToProject } from "@/services/projects/useProjectResources";
 import { useReachableProjects } from "@/services/projects/useReachableProjects";
@@ -14,6 +16,10 @@ const notify = vi.fn();
 const track = vi.fn();
 const onAdded = vi.fn();
 const onOpenChange = vi.fn();
+
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
+}));
 
 vi.mock("@/services/projects/useProjectResources", () => ({
   useAddResourceToProject: vi.fn(),
@@ -33,11 +39,14 @@ vi.mock("@/providers/AnalyticsProvider", () => ({
   useAnalytics: () => ({ track }),
 }));
 
-function mockProjects(items = [{ id: "project-1", name: "Churn work" }]) {
+function mockProjects(
+  items = [{ id: "project-1", name: "Churn work" }],
+  error: Error | null = null,
+) {
   vi.mocked(useReachableProjects).mockReturnValue({
     projects: items,
     isPending: false,
-    error: null,
+    error,
   } as unknown as ReturnType<typeof useReachableProjects>);
 }
 
@@ -143,5 +152,25 @@ describe("AddToProjectDialog", () => {
     dialog();
 
     expect(screen.getByText("No projects yet")).toBeInTheDocument();
+  });
+
+  it("explains a backend without the Projects API instead of failing", () => {
+    mockProjects([], new ProjectsApiError("Failed to list projects", 404));
+
+    dialog();
+
+    expect(
+      screen.getByText("Projects aren't available on this backend"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Error loading projects")).toBeNull();
+  });
+
+  it("reports any other failure to list the projects", () => {
+    mockProjects([], new ProjectsApiError("Failed to list projects", 500));
+
+    dialog();
+
+    expect(screen.getByText("Error loading projects")).toBeInTheDocument();
+    expect(screen.getByText("Failed to list projects")).toBeInTheDocument();
   });
 });

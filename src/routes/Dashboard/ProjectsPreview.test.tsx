@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useMyProjects } from "@/components/Home/ProjectsSection/useMyProjects";
 import { useFlagValue } from "@/components/shared/Settings/useFlags";
 import { useBackend } from "@/providers/BackendProvider";
+import { ProjectsApiError } from "@/services/projects/errors";
 import type { ProjectSummary } from "@/services/projects/types";
 
 import { ProjectsPreview } from "./ProjectsPreview";
@@ -52,12 +53,16 @@ function project(id: string): ProjectSummary {
 }
 
 function given(...projects: ProjectSummary[]) {
+  givenList(projects, null);
+}
+
+function givenList(projects: ProjectSummary[], error: Error | null) {
   vi.mocked(useMyProjects).mockReturnValue({
     projects,
     createdBy: "ada@example.com",
     totalCount: projects.length,
     isPending: false,
-    error: null,
+    error,
     hasMore: false,
     isLoadingMore: false,
     loadMore: vi.fn(),
@@ -112,6 +117,28 @@ describe("ProjectsPreview", () => {
       screen.getByText("No projects yet — start a session to make one."),
     ).toBeInTheDocument();
     expect(screen.queryByTestId("project-card")).toBeNull();
+  });
+
+  /** Nobody can start a session on a backend without the Projects API. */
+  it("explains a backend without the Projects API instead of inviting one", () => {
+    givenList([], new ProjectsApiError("Failed to list projects", 404));
+
+    render(<ProjectsPreview />);
+
+    expect(
+      screen.getByText("Projects aren't available on this backend"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/No projects yet/)).toBeNull();
+  });
+
+  it("keeps inviting one when the list fails for another reason", () => {
+    givenList([], new ProjectsApiError("Failed to list projects", 500));
+
+    render(<ProjectsPreview />);
+
+    expect(
+      screen.getByText("No projects yet — start a session to make one."),
+    ).toBeInTheDocument();
   });
 
   it("says nothing at all when projects are turned off", () => {

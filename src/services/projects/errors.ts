@@ -42,3 +42,17 @@ const NOT_FOUND = 404;
 export function isProjectGone(error: unknown): boolean {
   return error instanceof ProjectsApiError && error.status === NOT_FOUND;
 }
+
+/**
+ * A list names no single thing that could be missing, so a 404 from listing
+ * workspaces or projects means the route itself is absent: the backend was
+ * built without the Projects API. Pass it list errors only, since a 404 for
+ * one project means that project is gone.
+ */
+export function isProjectsApiUnavailable(error: unknown): boolean {
+  return (
+    (error instanceof WorkspacesApiError ||
+      error instanceof ProjectsApiError) &&
+    error.status === NOT_FOUND
+  );
+}

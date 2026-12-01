@@ -4,6 +4,7 @@ import { BlockStack, InlineStack } from "@/components/ui/layout";
 import { Spinner } from "@/components/ui/spinner";
 import { Heading, Text } from "@/components/ui/typography";
 import type { TangentDestinationChoice } from "@/routes/v2/pages/RunView/hooks/useTangentDestinationChoice";
+import { isProjectsApiUnavailable } from "@/services/projects/errors";
 import type { ProjectSummary } from "@/services/projects/types";
 
 interface TangentDestinationProjectsProps {
@@ -37,7 +38,9 @@ export function TangentDestinationProjects({
         </InlineStack>
       )}
 
-      {choice.loadError && (
+      {/* With no projects to list, the dialog opens on "New project", whose
+          workspace notice already explains a backend without Projects. */}
+      {choice.loadError && !isProjectsApiUnavailable(choice.loadError) && (
         <InfoBox title="Error loading projects" variant="error">
           {choice.loadError.message}
         </InfoBox>

@@ -1,12 +1,21 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import {
+  ProjectsApiError,
+  WorkspacesApiError,
+} from "@/services/projects/errors";
 import type { ProjectSummary, Workspace } from "@/services/projects/types";
 import { useReachableProjects } from "@/services/projects/useReachableProjects";
 import { useWorkspaces } from "@/services/projects/useWorkspaces";
 
 import { TangentDestinationDialog } from "./TangentDestinationDialog";
+
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
+}));
 
 vi.mock("@/services/projects/useReachableProjects", () => ({
   useReachableProjects: vi.fn(),
@@ -332,5 +341,45 @@ describe("TangentDestinationDialog", () => {
         screen.getByText(/Projects cannot be created yet/),
       ).toBeInTheDocument();
     });
+  });
+
+  /** The open-source backend predates the Projects API and answers 404. */
+  describe("on a backend without the Projects API", () => {
+    beforeEach(() => {
+      vi.mocked(useReachableProjects).mockReturnValue({
+        projects: [],
+        isPending: false,
+        error: new ProjectsApiError("Failed to list projects", 404),
+      });
+      vi.mocked(useWorkspaces).mockReturnValue({
+        data: undefined,
+        isPending: false,
+        error: new WorkspacesApiError("Failed to list workspaces", 404),
+      } as unknown as ReturnType<typeof useWorkspaces>);
+    });
+
+    it("explains it once instead of reporting the failed lists", () => {
+      openDialog();
+
+      expect(
+        screen.getAllByText("Projects aren't available on this backend"),
+      ).toHaveLength(1);
+      expect(screen.queryByText("Error loading projects")).toBeNull();
+      expect(screen.queryByText(/Could not load workspaces/)).toBeNull();
+      expect(confirmButton()).toBeDisabled();
+    });
+  });
+
+  it("reports any other failure to list the projects", () => {
+    vi.mocked(useReachableProjects).mockReturnValue({
+      projects: [],
+      isPending: false,
+      error: new ProjectsApiError("Failed to list projects", 500),
+    });
+
+    openDialog();
+
+    expect(screen.getByText("Error loading projects")).toBeInTheDocument();
+    expect(screen.getByText("Failed to list projects")).toBeInTheDocument();
   });
 });

@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ProjectsApiError } from "@/services/projects/errors";
 import type { ProjectPipelineRef } from "@/services/projects/pipelineResource";
 import type { PipelineProjectMembership } from "@/services/projects/usePipelineProjects";
 import { usePipelineProjects } from "@/services/projects/usePipelineProjects";
@@ -61,12 +62,14 @@ function given({
   projectName,
   memberships = [],
   isPending = false,
+  error = null,
 }: {
   enabled?: boolean;
   projectId?: string;
   projectName?: string;
   memberships?: PipelineProjectMembership[];
   isPending?: boolean;
+  error?: Error | null;
 } = {}) {
   vi.mocked(useRunProjectContext).mockReturnValue({
     enabled,
@@ -79,7 +82,7 @@ function given({
   vi.mocked(usePipelineProjects).mockReturnValue({
     memberships,
     isPending,
-    error: null,
+    error,
   });
 }
 
@@ -266,5 +269,28 @@ describe("ProjectPicker", () => {
     await open();
 
     expect(screen.queryByText("Add to a project...")).not.toBeInTheDocument();
+  });
+
+  it("says the backend has no Projects API rather than that the lookup failed", async () => {
+    given({ error: new ProjectsApiError("Failed to list projects", 404) });
+    render(<ProjectPicker pipeline={CHURN_MODEL} />);
+
+    await open();
+
+    expect(
+      screen.getByText("Projects aren't available on this backend."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Could not look up/)).toBeNull();
+  });
+
+  it("says the lookup failed for any other reason", async () => {
+    given({ error: new ProjectsApiError("Failed to list projects", 500) });
+    render(<ProjectPicker pipeline={CHURN_MODEL} />);
+
+    await open();
+
+    expect(
+      screen.getByText("Could not look up this pipeline's projects."),
+    ).toBeInTheDocument();
   });
 });

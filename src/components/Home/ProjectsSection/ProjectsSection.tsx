@@ -1,3 +1,4 @@
+import { ProjectsApiUnavailableNotice } from "@/components/Project/ProjectsApiUnavailableNotice";
 import { WorkspaceNotice } from "@/components/Project/WorkspaceNotice";
 import { InfoBox } from "@/components/shared/InfoBox";
 import { Button } from "@/components/ui/button";
@@ -6,6 +7,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Text } from "@/components/ui/typography";
 import { useBackend } from "@/providers/BackendProvider";
 import { activeWorkspaces } from "@/services/projects/defaultWorkspace";
+import { isProjectsApiUnavailable } from "@/services/projects/errors";
 import { usePinnedProjects } from "@/services/projects/usePinnedProjects";
 import { useWorkspaces } from "@/services/projects/useWorkspaces";
 
@@ -77,6 +79,10 @@ function ProjectsGrid() {
 
   if (isPending) {
     return <LoadingProjects />;
+  }
+
+  if (isProjectsApiUnavailable(error)) {
+    return <ProjectsApiUnavailableNotice />;
   }
 
   if (error) {

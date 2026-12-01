@@ -4,11 +4,18 @@ import { Link } from "@/components/ui/link";
 import { Paragraph } from "@/components/ui/typography";
 import { useBackend } from "@/providers/BackendProvider";
 import { activeWorkspaces } from "@/services/projects/defaultWorkspace";
+import { isProjectsApiUnavailable } from "@/services/projects/errors";
 import { useWorkspaces } from "@/services/projects/useWorkspaces";
+
+import { ProjectsApiUnavailableNotice } from "./ProjectsApiUnavailableNotice";
 
 export function WorkspaceNotice() {
   const { data: workspaces, error } = useWorkspaces();
   const { backendUrl } = useBackend();
+
+  if (isProjectsApiUnavailable(error)) {
+    return <ProjectsApiUnavailableNotice />;
+  }
 
   if (error) {
     return (

@@ -2,10 +2,10 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 
 import { useBackend } from "@/providers/BackendProvider";
 import { listProjects } from "@/services/projects/projectsService";
+import { projectQueryDefaults } from "@/services/projects/queryDefaults";
 import type { ProjectSummary } from "@/services/projects/types";
 import { ProjectsQueryKeys } from "@/services/projects/types";
 import { useProjectAuthor } from "@/services/projects/useProjectAuthor";
-import { MINUTES } from "@/utils/constants";
 
 const PAGE_SIZE = 24;
 
@@ -47,8 +47,7 @@ export function useMyProjects(): MyProjects {
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.nextPageToken ?? undefined,
     enabled: configured && available && !isUserPending && userError === null,
-    staleTime: 5 * MINUTES,
-    refetchOnWindowFocus: false,
+    ...projectQueryDefaults,
   });
 
   return {

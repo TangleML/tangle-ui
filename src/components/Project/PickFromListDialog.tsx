@@ -14,10 +14,12 @@ import type { IconName } from "@/components/ui/icon";
 import { BlockStack, InlineStack } from "@/components/ui/layout";
 import { Spinner } from "@/components/ui/spinner";
 import { Text } from "@/components/ui/typography";
+import { isProjectsApiUnavailable } from "@/services/projects/errors";
 import { tracking } from "@/utils/tracking";
 
 import { PickerOption } from "./PickerOption";
 import { PickerSearchField } from "./PickerSearchField";
+import { ProjectsApiUnavailableNotice } from "./ProjectsApiUnavailableNotice";
 
 interface PickableItem {
   id: string;
@@ -97,10 +99,14 @@ export function PickFromListDialog({
             </InlineStack>
           )}
 
-          {error && (
-            <InfoBox title={`Error loading ${noun}s`} variant="error">
-              {error.message}
-            </InfoBox>
+          {isProjectsApiUnavailable(error) ? (
+            <ProjectsApiUnavailableNotice />
+          ) : (
+            error && (
+              <InfoBox title={`Error loading ${noun}s`} variant="error">
+                {error.message}
+              </InfoBox>
+            )
           )}
 
           {items && all.length === 0 && (
