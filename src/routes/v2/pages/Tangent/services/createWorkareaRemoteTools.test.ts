@@ -398,6 +398,12 @@ describe("createWorkareaRemoteTools", () => {
     expect(createPipeline).not.toHaveBeenCalled();
   });
 
+  it("create_pipeline sends agents with existing YAML to import_pipeline", () => {
+    const tools = createWorkareaRemoteTools(() => makeDeps());
+
+    expect(tools.create_pipeline.description).toContain("import_pipeline");
+  });
+
   it("import_pipeline imports the YAML, opens it, and reports the tab it can spawn into", async () => {
     const importPipeline = vi
       .fn()
@@ -498,12 +504,11 @@ describe("createWorkareaRemoteTools", () => {
     "import_pipeline explains that a handle the session rejects with %j is not a session resource",
     async (serverMessage) => {
       const importPipeline = vi.fn();
+      const serverFailure = new Error(serverMessage);
       const tools = createWorkareaRemoteTools(() =>
         makeDeps({
           importPipeline,
-          readSessionResource: vi
-            .fn()
-            .mockRejectedValue(new Error(serverMessage)),
+          readSessionResource: vi.fn().mockRejectedValue(serverFailure),
         }),
       );
 
@@ -516,8 +521,9 @@ describe("createWorkareaRemoteTools", () => {
       );
       await expect(result).rejects.toThrow(serverMessage);
       await expect(result).rejects.toThrow(
-        /not a path on your own disk.*pass its contents as `yaml`/,
+        /not a path on your own disk.*If you have the file's contents, pass them as `yaml` instead\./,
       );
+      await expect(result).rejects.toMatchObject({ cause: serverFailure });
       expect(importPipeline).not.toHaveBeenCalled();
     },
   );

@@ -192,8 +192,9 @@ async function readPipelineResource(
       throw new Error(
         `\`${resourceUri}\` is not a resource in this session ` +
           `(${error.message}). \`resourceUri\` only takes the \`uri\` of a ` +
-          "resource shared into the session, not a path on your own disk. " +
-          "To import a file you have, pass its contents as `yaml` instead.",
+          "resource shared into the session, not a path on your own disk, " +
+          "and one the session listed earlier may have been removed since. " +
+          "If you have the file's contents, pass them as `yaml` instead.",
         { cause: error },
       );
     }
