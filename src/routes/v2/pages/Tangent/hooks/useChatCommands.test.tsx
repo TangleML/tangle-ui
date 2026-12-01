@@ -10,7 +10,12 @@ const fakes = vi.hoisted(() => ({
   listEntries: vi.fn(),
   listFiles: vi.fn(),
   resolvePipeline: vi.fn(),
-  submit: vi.fn(),
+  submit:
+    vi.fn<
+      (
+        deps: BridgeDeps,
+      ) => Promise<{ success: boolean; runId?: string; error?: string }>
+    >(),
   recordSessionRun: vi.fn(),
 }));
 
@@ -132,7 +137,7 @@ describe("useChatCommands", () => {
       backendUrl: "https://backend.example",
       pipelineId: "p-1",
     });
-    const [deps] = fakes.submit.mock.calls[0] as [BridgeDeps];
+    const [deps] = fakes.submit.mock.calls[0];
     expect(deps.getSpec()?.name).toBe("Train");
     expect(deps.getRunAnnotations?.()).toEqual({
       "tangleml.com/project/id/project-1": "true",
@@ -153,7 +158,7 @@ describe("useChatCommands", () => {
     async (authorId) => {
       fakes.submit.mockResolvedValue({ success: true, runId: "r-1" });
       await commandNamed("run").run("p-1", authorId);
-      const [deps] = fakes.submit.mock.calls[0] as [BridgeDeps];
+      const [deps] = fakes.submit.mock.calls[0];
       expect(deps.getRunAnnotations?.()).not.toHaveProperty("requested_by");
       expect(recordContribution).not.toHaveBeenCalled();
     },
@@ -174,7 +179,7 @@ describe("useChatCommands", () => {
     await a;
     expect(
       fakes.submit.mock.calls.map(
-        ([deps]: [BridgeDeps]) => deps.getRunAnnotations?.()?.requested_by,
+        ([deps]) => deps.getRunAnnotations?.()?.requested_by,
       ),
     ).toEqual(["first@example.com", "second@example.com"]);
   });
