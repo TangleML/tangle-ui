@@ -47,7 +47,8 @@ export function AllProjectsTable() {
   const missingAuthor = me && !author.createdBy;
   const page = useProjects(
     {
-      createdBy: me ? author.createdBy : creator || undefined,
+      myProjectsFor: me ? author.createdBy : undefined,
+      createdBy: me ? undefined : creator || undefined,
       workspaceId,
       pageSize: 10,
       pageToken: pageTokens.at(-1),

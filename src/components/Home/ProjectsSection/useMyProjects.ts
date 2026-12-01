@@ -26,7 +26,7 @@ interface MyProjects {
  * ways under two cache keys.
  */
 export function useMyProjects(): MyProjects {
-  const { configured, available } = useBackend();
+  const { configured, available, backendUrl } = useBackend();
   const {
     createdBy,
     isPending: isUserPending,
@@ -41,9 +41,19 @@ export function useMyProjects(): MyProjects {
     fetchNextPage,
     isFetchingNextPage,
   } = useInfiniteQuery({
-    queryKey: ProjectsQueryKeys.List({ createdBy, pageSize: PAGE_SIZE }),
+    queryKey: [
+      ...ProjectsQueryKeys.List({
+        myProjectsFor: createdBy,
+        pageSize: PAGE_SIZE,
+      }),
+      backendUrl,
+      "infinite",
+    ],
     queryFn: ({ pageParam }) =>
-      listProjects({ createdBy, pageSize: PAGE_SIZE, pageToken: pageParam }),
+      listProjects(
+        { myProjectsFor: createdBy, pageSize: PAGE_SIZE, pageToken: pageParam },
+        backendUrl,
+      ),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.nextPageToken ?? undefined,
     enabled: configured && available && !isUserPending && userError === null,

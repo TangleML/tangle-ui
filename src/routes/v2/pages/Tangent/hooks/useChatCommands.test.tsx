@@ -15,6 +15,11 @@ const fakes = vi.hoisted(() => ({
   recordSessionRun: vi.fn(),
 }));
 
+const recordContribution = vi.hoisted(() => vi.fn());
+vi.mock("@/services/projects/useProjectContributors", () => ({
+  useRecordProjectContribution: () => recordContribution,
+}));
+
 vi.mock("@/routes/v2/pages/Tangent/context/TangentProjectContext", () => ({
   useTangentProject: () => fakes.store,
 }));
@@ -131,6 +136,7 @@ describe("useChatCommands", () => {
       "r-9",
       "Train",
     );
+    expect(recordContribution).toHaveBeenCalledExactlyOnceWith("project-1");
     expect(text).toContain("- [Train](run://id/r-9)");
     expect(text).toContain("- `nope`: not one of this project's pipelines");
   });
@@ -145,6 +151,7 @@ describe("useChatCommands", () => {
 
     expect(text).toContain("`p-1` (Train): A required input has no value.");
     expect(fakes.recordSessionRun).not.toHaveBeenCalled();
+    expect(recordContribution).not.toHaveBeenCalled();
   });
 
   it("keeps a run with the chat that asked for it when another is opened meanwhile", async () => {

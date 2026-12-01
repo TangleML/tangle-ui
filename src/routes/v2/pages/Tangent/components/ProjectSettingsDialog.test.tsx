@@ -6,6 +6,10 @@ import { useProject } from "@/services/projects/useProjects";
 
 import { ProjectSettingsDialog } from "./ProjectSettingsDialog";
 
+vi.mock("@/services/projects/useProjectContributors", () => ({
+  useProjectContributors: () => ({ data: ["teammate@example.com"] }),
+}));
+
 vi.mock("@/routes/v2/pages/Tangent/context/TangentProjectContext", () => ({
   useTangentProject: () => ({
     projectId: "project-1",
@@ -153,6 +157,9 @@ describe("ProjectSettingsDialog", () => {
     projectLoaded();
     renderSettings();
 
+    expect(
+      screen.getByRole("list", { name: "Contributors" }),
+    ).toHaveTextContent("teammate@example.com");
     expect(
       screen.getByText(/Created by alice@example\.com/),
     ).toBeInTheDocument();

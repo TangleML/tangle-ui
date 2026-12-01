@@ -10,16 +10,7 @@ interface ReachableProjects {
   error: Error | null;
 }
 
-/**
- * The projects a caller can actually get back to: the ones they created, plus
- * the ones they pinned. Pinning is the only record of a project someone shared,
- * so without it a shared project is gone with the link — which makes these two
- * together the whole of what a picker can honestly offer.
- *
- * Asking for every project instead spends the one page the API will return on
- * a deployment's worth of other people's work, which is how a picker came to
- * miss projects of the caller's own.
- */
+/** Pinned projects, followed by projects the caller has worked on. */
 export function useReachableProjects({
   enabled = true,
 }: { enabled?: boolean } = {}): ReachableProjects {
@@ -34,7 +25,7 @@ export function useReachableProjects({
     isPending: isListPending,
     error: listError,
   } = useProjects(
-    { createdBy, pageSize: MAX_PAGE_SIZE },
+    { myProjectsFor: createdBy, pageSize: MAX_PAGE_SIZE },
     { enabled: enabled && !isAuthorPending && authorError === null },
   );
 

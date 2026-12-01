@@ -4,6 +4,9 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./projectsService");
+vi.mock("./useProjectContributors", () => ({
+  useRecordProjectContribution: () => vi.fn(),
+}));
 vi.mock("./workspacesService");
 
 const removeFavorite = vi.fn().mockResolvedValue(undefined);

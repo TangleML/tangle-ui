@@ -37,6 +37,7 @@ const render = () => renderHook(() => useMyProjects(), { wrapper });
 describe("useMyProjects", () => {
   beforeEach(() => {
     vi.mocked(useBackend).mockReturnValue({
+      backendUrl: "https://backend.example",
       configured: true,
       available: true,
     } as unknown as ReturnType<typeof useBackend>);
@@ -53,7 +54,8 @@ describe("useMyProjects", () => {
 
     await waitFor(() =>
       expect(listProjects).toHaveBeenCalledWith(
-        expect.objectContaining({ createdBy: "someone@example.com" }),
+        expect.objectContaining({ myProjectsFor: "someone@example.com" }),
+        "https://backend.example",
       ),
     );
   });
@@ -72,7 +74,8 @@ describe("useMyProjects", () => {
 
     await waitFor(() =>
       expect(listProjects).toHaveBeenCalledWith(
-        expect.objectContaining({ createdBy: undefined }),
+        expect.objectContaining({ myProjectsFor: undefined }),
+        "https://backend.example",
       ),
     );
   });

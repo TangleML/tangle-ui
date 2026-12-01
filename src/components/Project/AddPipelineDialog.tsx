@@ -30,7 +30,7 @@ export function AddPipelineDialog({
 }: AddPipelineDialogProps) {
   const { data: names, isPending, error } = useLocalPipelineNames();
   const { mutate: createResource, isPending: isCreating } =
-    useCreateProjectResource(projectId);
+    useCreateProjectResource(projectId, { recordContribution: true });
   const notify = useToastNotification();
   const { track } = useAnalytics();
 
