@@ -126,6 +126,51 @@ describe("handleSetArgument", () => {
     expect(complete).toHaveBeenCalledTimes(1);
     cleanup();
   });
+
+  it("does not complete when a differently named argument holds the requested value", () => {
+    const spec = {
+      tasks: [
+        {
+          name: "train model",
+          arguments: [
+            { name: "label_column_name", value: "" },
+            { name: "feature_columns", value: "tips" },
+          ],
+        },
+      ],
+    };
+    const { ctx, complete } = makeCtx(
+      {
+        interaction: "set-argument",
+        targetArgumentName: "label_column_name",
+        targetArgumentValue: "tips",
+      },
+      { navigation: { activeSpec: spec } },
+    );
+    INTERACTION_HANDLERS["set-argument"](ctx);
+    expect(complete).not.toHaveBeenCalled();
+  });
+
+  it("matches the requested value regardless of the case it is typed in", () => {
+    const spec = {
+      tasks: [
+        {
+          name: "dataset",
+          arguments: [{ name: "Where", value: "AND TIPS IS NOT NULL" }],
+        },
+      ],
+    };
+    const { ctx, complete } = makeCtx(
+      {
+        interaction: "set-argument",
+        targetArgumentName: "Where",
+        targetArgumentValue: "AND tips IS NOT NULL",
+      },
+      { navigation: { activeSpec: spec } },
+    );
+    INTERACTION_HANDLERS["set-argument"](ctx);
+    expect(complete).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("handleConnectEdge", () => {

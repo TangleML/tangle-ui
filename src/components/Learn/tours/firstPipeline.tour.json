@@ -263,6 +263,7 @@
       "stepInteraction": true,
       "interaction": "set-argument",
       "targetArgumentName": "label_column_name",
+      "targetArgumentValue": "tips",
       "requiresTaskSelected": "Train XGBoost model on CSV"
     },
     {
