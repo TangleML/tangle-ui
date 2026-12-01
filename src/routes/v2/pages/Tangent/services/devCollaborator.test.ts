@@ -69,7 +69,7 @@ describe("test collaborators", () => {
     history.replaceState(
       null,
       "",
-      "/tangent/project?session=old&open=files#panel",
+      "/tangent/project?session=old&message=old-message&agent=old-agent&open=files#panel",
     );
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     openDevCollaboratorTab("selected");

@@ -69,6 +69,10 @@ export async function joinAsDevCollaborator(
 
 export function openDevCollaboratorTab(sessionId: string) {
   const url = new URL(window.location.href);
+  if (url.searchParams.get(TANGENT_SESSION_SEARCH_PARAM) !== sessionId) {
+    url.searchParams.delete("message");
+    url.searchParams.delete("agent");
+  }
   url.searchParams.set(TANGENT_SESSION_SEARCH_PARAM, sessionId);
   url.searchParams.set("devUser", "true");
   window.open(url.href, "_blank", "noopener");

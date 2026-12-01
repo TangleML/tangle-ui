@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { BlockStack } from "@/components/ui/layout";
 import { TabStrip } from "@/components/ui/tabs";
+import { Paragraph } from "@/components/ui/typography";
 import useToastNotification from "@/hooks/useToastNotification";
 import { ProjectSettingsButton } from "@/routes/v2/pages/Tangent/components/ProjectSettingsButton";
 import { TangentChatPane } from "@/routes/v2/pages/Tangent/components/TangentChatPane";
@@ -11,6 +12,7 @@ import { useTangentProject } from "@/routes/v2/pages/Tangent/context/TangentProj
 import { useChatCommands } from "@/routes/v2/pages/Tangent/hooks/useChatCommands";
 import { useChatReferences } from "@/routes/v2/pages/Tangent/hooks/useChatReferences";
 import { useRefreshSessionResources } from "@/routes/v2/pages/Tangent/hooks/useRefreshSessionResources";
+import { useTangentSessionParam } from "@/routes/v2/pages/Tangent/hooks/useTangentSessionParam";
 import { AiProviderSetup } from "@/routes/v2/shared/components/AiChat/components/AiProviderSetup";
 import { TANGENT_AI_SETUP } from "@/routes/v2/shared/components/AiChat/components/aiSetupCopy";
 import { ChatEntityRevealProvider } from "@/routes/v2/shared/components/AiChat/components/ChatEntityRevealContext";
@@ -27,6 +29,7 @@ export const ProjectChatArea = observer(function ProjectChatArea({
   const commands = useChatCommands(store.projectId);
   const refreshSessionResources = useRefreshSessionResources();
   const activeSessionId = store.activeSessionId;
+  const message = useTangentSessionParam(store);
 
   // Ahead of the session states: without a provider there is nothing to say to
   // a session, so offering to start one would only make a dead thread.
@@ -41,10 +44,23 @@ export const ProjectChatArea = observer(function ProjectChatArea({
   if (!activeSessionId) {
     return (
       <WithoutChat>
-        <EmptyState
-          title="No active session"
-          description="Choose New chat in the Projects panel to chat with Tangent."
-        />
+        {store.sessionStartError ? (
+          <EmptyState
+            icon="CircleExclamationPoint"
+            tone="critical"
+            title="Couldn't start a session"
+            description={store.sessionStartError}
+          >
+            <Paragraph size="sm" tone="subdued">
+              Choose New chat in the Projects panel to try again.
+            </Paragraph>
+          </EmptyState>
+        ) : (
+          <EmptyState
+            title="No active session"
+            description="Choose New chat in the Projects panel to chat with Tangent."
+          />
+        )}
       </WithoutChat>
     );
   }
@@ -58,7 +74,9 @@ export const ProjectChatArea = observer(function ProjectChatArea({
       }}
     >
       <TangentChatPane
+        projectId={store.projectId}
         sessionId={activeSessionId}
+        message={message}
         tabs={store.chatTabs}
         activeTab={store.chatActiveTab}
         onTabChange={(value) => store.setChatActiveTab(value)}

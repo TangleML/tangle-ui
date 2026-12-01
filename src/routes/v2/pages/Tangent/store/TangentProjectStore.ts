@@ -23,6 +23,10 @@ import { resolveWorkareaTarget } from "@/routes/v2/pages/Tangent/services/resolv
 import { isTangentSessionUrl } from "@/routes/v2/pages/Tangent/services/sessionFiles";
 import { sessionMemorySeed } from "@/routes/v2/pages/Tangent/services/sessionMemory";
 import { rootConfigSeed } from "@/routes/v2/pages/Tangent/services/sessionRunConfig";
+import {
+  describeSessionStartError,
+  isMissingBundleError,
+} from "@/routes/v2/pages/Tangent/services/sessionStartError";
 import type {
   OpenTabs,
   ResolvedWorkareaView,
@@ -123,6 +127,7 @@ export class TangentProjectStore {
   @observable accessor selectedSessionId: string | undefined = undefined;
   @observable accessor defaultSessionId: string | undefined = undefined;
   @observable accessor isStartingSession = false;
+  @observable accessor sessionStartError: string | undefined = undefined;
   /** Someone asked for the cursor in the project card's search. A card
    * that isn't on screen yet takes it as soon as it shows. */
   @observable accessor searchFocusRequested = false;
@@ -145,8 +150,7 @@ export class TangentProjectStore {
   // back with several tabs loads the one in view, not all of them at once.
   #shownTabIds = new Set<string>();
 
-  #freshSessions = new Map<string, string>();
-  #sessionsWithPrompt = new Set<string>();
+  #discardableSessions = new Map<string, string>();
   #io: TangentSessionIo | null = null;
 
   constructor(projectId: string, openTabs: OpenTabs = NO_TABS) {
@@ -210,19 +214,23 @@ export class TangentProjectStore {
     this.defaultSessionId = sessionId;
   }
 
-  @action selectSession(sessionId: string) {
+  @action selectSession(sessionId: string | undefined) {
     const previous = this.activeSessionId;
     this.selectedSessionId = sessionId;
-    if (previous && previous !== sessionId) {
+    if (previous && previous !== this.activeSessionId) {
       void this.discardEmptySession(previous);
     }
+  }
+
+  retainSession(sessionId: string) {
+    this.#discardableSessions.delete(sessionId);
   }
 
   recordSessionPrompt(content: string) {
     const sessionId = this.activeSessionId;
     if (!sessionId) return;
     if (!content.trim()) return;
-    this.#sessionsWithPrompt.add(sessionId);
+    this.retainSession(sessionId);
     // A session started inside a project has no opening prompt to be named
     // from, so its first message is the first chance to call it anything. The
     // agent replaces this with a better title once it has read the message.
@@ -236,6 +244,7 @@ export class TangentProjectStore {
     const previous = this.activeSessionId;
     runInAction(() => {
       this.isStartingSession = true;
+      this.sessionStartError = undefined;
     });
     try {
       // An empty prompt makes the embed skip the opening turn, so the human
@@ -272,7 +281,7 @@ export class TangentProjectStore {
       const { sessionId } = await io
         .newSession(prompt, TANGENT_BUNDLE_ID, sessionOptions(sharedMemory))
         .catch((error: unknown) => {
-          if (!sharedMemory) throw error;
+          if (!sharedMemory || isMissingBundleError(error)) throw error;
           // The stored folder id may be unknown to this Tangent server (base
           // URL changed, data reset, bad PATCH). Re-reading it would fail the
           // same way on every start, so the session goes without the folder.
@@ -288,18 +297,20 @@ export class TangentProjectStore {
         });
       const resource = await io.attachSession(sessionId, options?.name);
       runInAction(() => {
-        this.#freshSessions.set(sessionId, resource.id);
+        if (!prompt.trim())
+          this.#discardableSessions.set(sessionId, resource.id);
         this.selectedSessionId = sessionId;
       });
-      if (prompt.trim()) {
-        this.#sessionsWithPrompt.add(sessionId);
-      }
       if (previous && previous !== sessionId) {
         await this.discardEmptySession(previous);
       }
       return true;
     } catch (error) {
-      io.notify(getErrorMessage(error), "error");
+      const message = describeSessionStartError(error);
+      runInAction(() => {
+        this.sessionStartError = message;
+      });
+      io.notify(message, "error");
       return false;
     } finally {
       runInAction(() => {
@@ -308,14 +319,11 @@ export class TangentProjectStore {
     }
   }
 
-  // Only sessions started this mount are eligible for auto-discard; a
-  // never-prompted one is detached + deleted on switch/unmount.
   async discardEmptySession(sessionId: string | undefined): Promise<void> {
     if (!sessionId) return;
-    const resourceId = this.#freshSessions.get(sessionId);
+    const resourceId = this.#discardableSessions.get(sessionId);
     if (!resourceId) return;
-    if (this.#sessionsWithPrompt.has(sessionId)) return;
-    this.#freshSessions.delete(sessionId);
+    this.#discardableSessions.delete(sessionId);
     this.dropSession(sessionId);
     try {
       await this.#io?.detachSession(resourceId);
