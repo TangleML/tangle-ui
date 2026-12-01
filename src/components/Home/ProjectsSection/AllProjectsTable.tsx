@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { CreatedByFilter } from "@/components/shared/CreatedByFilter/CreatedByFilter";
 import { PaginationControls } from "@/components/shared/PaginationControls";
@@ -38,6 +38,8 @@ export function AllProjectsTable() {
   const [userInput, setUserInput, resetUserInput] =
     useDebouncedSearchValue(setUser);
   const [pageTokens, setPageTokens] = useState<string[]>([]);
+  const tableContainer = useRef<HTMLDivElement>(null);
+  const [pageHeight, setPageHeight] = useState<number>();
   const creator = user.trim();
   const me = creator === "me";
   const waitingForCreator =
@@ -125,31 +127,41 @@ export function AllProjectsTable() {
           )}
         </InlineStack>
       </div>
-      <Table
-        aria-label="All projects"
-        aria-busy={isBusy}
-        className="min-w-[680px] table-fixed"
+      <div
+        ref={tableContainer}
+        className="w-full"
+        style={{ minHeight: currentPage > 1 ? pageHeight : undefined }}
       >
-        <ResizableTableHeader columns={COLUMNS} actionsClassName="w-12" />
-        <TableBody>
-          {message ? (
-            <TableRow>
-              <TableCell
-                colSpan={COLUMNS.length + 1}
-                className="whitespace-normal text-center"
-              >
-                <Text size="sm" tone="subdued">
-                  {message}
-                </Text>
-              </TableCell>
-            </TableRow>
-          ) : (
-            projects.map((project) => (
-              <ProjectCard key={project.id} project={project} layout="table" />
-            ))
-          )}
-        </TableBody>
-      </Table>
+        <Table
+          aria-label="All projects"
+          aria-busy={isBusy}
+          className="min-w-[680px] table-fixed"
+        >
+          <ResizableTableHeader columns={COLUMNS} actionsClassName="w-12" />
+          <TableBody>
+            {message ? (
+              <TableRow>
+                <TableCell
+                  colSpan={COLUMNS.length + 1}
+                  className="whitespace-normal text-center"
+                >
+                  <Text size="sm" tone="subdued">
+                    {message}
+                  </Text>
+                </TableCell>
+              </TableRow>
+            ) : (
+              projects.map((project) => (
+                <ProjectCard
+                  key={project.id}
+                  project={project}
+                  layout="table"
+                />
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
       {(currentPage > 1 || nextPageToken) && (
         <nav aria-label="All projects pagination" className="w-full">
           <PaginationControls
@@ -158,7 +170,11 @@ export function AllProjectsTable() {
             hasNextPage={Boolean(nextPageToken)}
             disabled={isBusy}
             onNextPage={() => {
-              if (nextPageToken) setPageTokens([...pageTokens, nextPageToken]);
+              if (!nextPageToken) return;
+              setPageHeight(
+                tableContainer.current?.getBoundingClientRect().height,
+              );
+              setPageTokens([...pageTokens, nextPageToken]);
             }}
             onPreviousPage={() => setPageTokens(pageTokens.slice(0, -1))}
             onReset={() => setPageTokens([])}
