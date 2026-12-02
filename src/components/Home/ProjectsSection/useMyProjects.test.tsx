@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useBackend } from "@/providers/BackendProvider";
+import { ProjectsApiUnavailableError } from "@/services/projects/errors";
 import { listProjects } from "@/services/projects/projectsService";
 import type { ProjectPage, ProjectSummary } from "@/services/projects/types";
 import { getUserDetails } from "@/utils/user";
@@ -156,5 +157,24 @@ describe("useMyProjects", () => {
     render();
 
     expect(listProjects).not.toHaveBeenCalled();
+  });
+
+  /** A backend without the Projects API will answer 404 however often asked. */
+  it("does not retry a list the backend has no route for", async () => {
+    vi.mocked(listProjects).mockRejectedValue(
+      new ProjectsApiUnavailableError("Failed to list projects"),
+    );
+    const client = new QueryClient();
+
+    const { result } = renderHook(() => useMyProjects(), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+
+    await waitFor(() =>
+      expect(result.current.error).toBeInstanceOf(ProjectsApiUnavailableError),
+    );
+    expect(listProjects).toHaveBeenCalledTimes(1);
   });
 });

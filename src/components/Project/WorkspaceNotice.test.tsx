@@ -1,11 +1,22 @@
 import { render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useBackend } from "@/providers/BackendProvider";
+import {
+  ProjectsApiUnavailableError,
+  WorkspacesApiError,
+} from "@/services/projects/errors";
 import type { Workspace } from "@/services/projects/types";
 import { useWorkspaces } from "@/services/projects/useWorkspaces";
 
 import { WorkspaceNotice } from "./WorkspaceNotice";
+
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ to, children }: { to: string; children: ReactNode }) => (
+    <a href={to}>{children}</a>
+  ),
+}));
 
 vi.mock("@/services/projects/useWorkspaces", () => ({
   useWorkspaces: vi.fn(),
@@ -90,5 +101,44 @@ describe("WorkspaceNotice", () => {
         "Could not load workspaces, so a project cannot be created: Gateway timeout",
       ),
     ).toBeVisible();
+  });
+
+  it("keeps the reason for any other failure to load the workspaces", () => {
+    mockWorkspaces(
+      undefined,
+      new WorkspacesApiError("Failed to list workspaces", 500),
+    );
+
+    render(<WorkspaceNotice />);
+
+    expect(
+      screen.getByText(
+        "Could not load workspaces, so a project cannot be created: Failed to list workspaces",
+      ),
+    ).toBeVisible();
+    expect(
+      screen.queryByText("Projects aren't available on this backend"),
+    ).toBeNull();
+  });
+
+  /** The open-source backend predates the Projects API and answers 404. */
+  it("explains a backend without the Projects API instead of failing", () => {
+    mockWorkspaces(
+      undefined,
+      new ProjectsApiUnavailableError("Failed to list workspaces"),
+    );
+
+    render(<WorkspaceNotice />);
+
+    expect(
+      screen.getByText("Projects aren't available on this backend"),
+    ).toBeVisible();
+    expect(
+      screen.getByText(/need a Tangle backend that includes the Projects API/),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Open Beta Features" }),
+    ).toHaveAttribute("href", "/settings/beta-features");
+    expect(screen.queryByText(/Could not load workspaces/)).toBeNull();
   });
 });

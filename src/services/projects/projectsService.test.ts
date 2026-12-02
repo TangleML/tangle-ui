@@ -11,7 +11,11 @@ vi.mock("@/api/sdk.gen");
 
 import * as apiSdk from "@/api/sdk.gen";
 
-import { ProjectsApiError, WorkspacesApiError } from "./errors";
+import {
+  ProjectsApiError,
+  ProjectsApiUnavailableError,
+  WorkspacesApiError,
+} from "./errors";
 import {
   createProject,
   deleteProject,
@@ -106,6 +110,30 @@ describe("workspacesService", () => {
 
     await expect(listWorkspaces()).rejects.toBeInstanceOf(WorkspacesApiError);
     await expect(listWorkspaces()).rejects.toMatchObject({ status: 503 });
+  });
+
+  it("reads a 404 from the workspace list as a backend without the Projects API", async () => {
+    vi.mocked(apiSdk.listWorkspacesApiWorkspacesGet).mockResolvedValue(
+      createMockApiErrorResponse(404),
+    );
+
+    await expect(listWorkspaces()).rejects.toBeInstanceOf(
+      ProjectsApiUnavailableError,
+    );
+    await expect(listWorkspaces()).rejects.toMatchObject({
+      status: 404,
+      message: "Failed to list workspaces",
+    });
+  });
+
+  it("keeps a 404 for one workspace as that workspace's own failure", async () => {
+    vi.mocked(apiSdk.getWorkspaceApiWorkspacesWorkspaceIdGet).mockResolvedValue(
+      createMockApiErrorResponse(404),
+    );
+
+    await expect(getWorkspace("missing")).rejects.toBeInstanceOf(
+      WorkspacesApiError,
+    );
   });
 });
 
@@ -269,5 +297,28 @@ describe("projectsService", () => {
       ProjectsApiError,
     );
     await expect(getProject("missing")).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("reads a 404 from the project list as a backend without the Projects API", async () => {
+    vi.mocked(apiSdk.listProjectsApiProjectsGet).mockResolvedValue(
+      createMockApiErrorResponse(404),
+    );
+
+    await expect(listProjects()).rejects.toBeInstanceOf(
+      ProjectsApiUnavailableError,
+    );
+    await expect(listProjects()).rejects.toMatchObject({
+      status: 404,
+      message: "Failed to list projects",
+    });
+  });
+
+  it("throws ProjectsApiError with status when the list fails otherwise", async () => {
+    vi.mocked(apiSdk.listProjectsApiProjectsGet).mockResolvedValue(
+      createMockApiErrorResponse(503),
+    );
+
+    await expect(listProjects()).rejects.toBeInstanceOf(ProjectsApiError);
+    await expect(listProjects()).rejects.toMatchObject({ status: 503 });
   });
 });

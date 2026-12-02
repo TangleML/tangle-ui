@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useBackend } from "@/providers/BackendProvider";
+import { ProjectsApiUnavailableError } from "@/services/projects/errors";
 import type { ProjectSummary, Workspace } from "@/services/projects/types";
 import { usePinnedProjects } from "@/services/projects/usePinnedProjects";
 import { useWorkspaces } from "@/services/projects/useWorkspaces";
@@ -278,6 +279,43 @@ describe("ProjectsSection", () => {
     expect(
       await screen.findByText("Failed to list projects"),
     ).toBeInTheDocument();
+  });
+
+  /** The open-source backend predates the Projects API and answers 404. */
+  describe("on a backend without the Projects API", () => {
+    beforeEach(() => {
+      vi.mocked(useWorkspaces).mockReturnValue({
+        data: undefined,
+        error: new ProjectsApiUnavailableError("Failed to list workspaces"),
+      } as unknown as ReturnType<typeof useWorkspaces>);
+    });
+
+    it("explains it once instead of reporting the failed list", async () => {
+      mockProjects({
+        projects: [],
+        error: new ProjectsApiUnavailableError("Failed to list projects"),
+      });
+
+      renderSection();
+
+      expect(
+        await screen.findAllByText("Projects aren't available on this backend"),
+      ).toHaveLength(1);
+      expect(screen.queryByText("Error loading projects")).toBeNull();
+      expect(screen.queryByText("Failed to list projects")).toBeNull();
+      expect(screen.queryByText(/Could not load workspaces/)).toBeNull();
+    });
+
+    it("explains it once when only the workspaces say so", async () => {
+      mockProjects({ projects: [], totalCount: 0 });
+
+      renderSection();
+
+      expect(
+        await screen.findAllByText("Projects aren't available on this backend"),
+      ).toHaveLength(1);
+      expect(screen.queryByRole("button", { name: "New project" })).toBeNull();
+    });
   });
 
   /** Pinning moves a project to the front; it does not clone it. */

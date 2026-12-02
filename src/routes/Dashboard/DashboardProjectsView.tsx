@@ -4,6 +4,8 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { useTangentEnabled } from "@/components/shared/Settings/useFlags";
 import { BlockStack } from "@/components/ui/layout";
 import { Heading } from "@/components/ui/typography";
+import { isProjectsApiUnavailable } from "@/services/projects/errors";
+import { useWorkspaces } from "@/services/projects/useWorkspaces";
 
 const PROJECTS_HEADER = {
   title: "Projects",
@@ -21,12 +23,17 @@ const TANGENT_HEADER = {
 
 export function DashboardProjectsView() {
   const tangentEnabled = useTangentEnabled();
+  const { error: workspacesError } = useWorkspaces();
+  // Without the Projects API there is nowhere for a session to start, and the
+  // projects section below already says so: the prompt would only repeat it.
+  const canStartSession =
+    tangentEnabled && !isProjectsApiUnavailable(workspacesError);
 
   return (
     <BlockStack gap="6">
       <PageHeader {...(tangentEnabled ? TANGENT_HEADER : PROJECTS_HEADER)} />
 
-      {tangentEnabled && (
+      {canStartSession && (
         <BlockStack gap="4" fill className="py-12">
           <Heading
             level={1}
