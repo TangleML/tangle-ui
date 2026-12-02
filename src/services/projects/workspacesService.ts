@@ -3,17 +3,21 @@ import {
   listWorkspacesApiWorkspacesGet,
 } from "@/api/sdk.gen";
 
-import { WorkspacesApiError } from "./errors";
+import {
+  NOT_FOUND,
+  ProjectsApiUnavailableError,
+  WorkspacesApiError,
+} from "./errors";
 import { mapWorkspace } from "./mappers";
 import type { Workspace } from "./types";
 
 export async function listWorkspaces(): Promise<Workspace[]> {
   const result = await listWorkspacesApiWorkspacesGet();
   if (!result.data) {
-    throw new WorkspacesApiError(
-      "Failed to list workspaces",
-      result.response.status,
-    );
+    const { status } = result.response;
+    throw status === NOT_FOUND
+      ? new ProjectsApiUnavailableError("Failed to list workspaces")
+      : new WorkspacesApiError("Failed to list workspaces", status);
   }
   return result.data.workspaces.map(mapWorkspace);
 }

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   ProjectsApiError,
-  WorkspacesApiError,
+  ProjectsApiUnavailableError,
 } from "@/services/projects/errors";
 import type { ProjectSummary, Workspace } from "@/services/projects/types";
 import { useReachableProjects } from "@/services/projects/useReachableProjects";
@@ -349,12 +349,12 @@ describe("TangentDestinationDialog", () => {
       vi.mocked(useReachableProjects).mockReturnValue({
         projects: [],
         isPending: false,
-        error: new ProjectsApiError("Failed to list projects", 404),
+        error: new ProjectsApiUnavailableError("Failed to list projects"),
       });
       vi.mocked(useWorkspaces).mockReturnValue({
         data: undefined,
         isPending: false,
-        error: new WorkspacesApiError("Failed to list workspaces", 404),
+        error: new ProjectsApiUnavailableError("Failed to list workspaces"),
       } as unknown as ReturnType<typeof useWorkspaces>);
     });
 

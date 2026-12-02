@@ -69,6 +69,7 @@ export function PickFromListDialog({
   };
 
   const all = items ?? [];
+  const apiUnavailable = isProjectsApiUnavailable(error);
   const matches = all.filter((item) =>
     item.label.toLowerCase().includes(query.trim().toLowerCase()),
   );
@@ -99,17 +100,15 @@ export function PickFromListDialog({
             </InlineStack>
           )}
 
-          {isProjectsApiUnavailable(error) ? (
-            <ProjectsApiUnavailableNotice />
-          ) : (
-            error && (
-              <InfoBox title={`Error loading ${noun}s`} variant="error">
-                {error.message}
-              </InfoBox>
-            )
+          {apiUnavailable && <ProjectsApiUnavailableNotice />}
+
+          {error && !apiUnavailable && (
+            <InfoBox title={`Error loading ${noun}s`} variant="error">
+              {error.message}
+            </InfoBox>
           )}
 
-          {items && all.length === 0 && (
+          {!error && items && all.length === 0 && (
             <EmptyState
               icon={icon}
               placement="start"

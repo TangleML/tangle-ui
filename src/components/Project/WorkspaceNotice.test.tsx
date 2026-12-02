@@ -3,7 +3,10 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useBackend } from "@/providers/BackendProvider";
-import { WorkspacesApiError } from "@/services/projects/errors";
+import {
+  ProjectsApiUnavailableError,
+  WorkspacesApiError,
+} from "@/services/projects/errors";
 import type { Workspace } from "@/services/projects/types";
 import { useWorkspaces } from "@/services/projects/useWorkspaces";
 
@@ -122,7 +125,7 @@ describe("WorkspaceNotice", () => {
   it("explains a backend without the Projects API instead of failing", () => {
     mockWorkspaces(
       undefined,
-      new WorkspacesApiError("Failed to list workspaces", 404),
+      new ProjectsApiUnavailableError("Failed to list workspaces"),
     );
 
     render(<WorkspaceNotice />);

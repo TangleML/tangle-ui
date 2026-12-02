@@ -5,7 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useMyProjects } from "@/components/Home/ProjectsSection/useMyProjects";
 import { useFlagValue } from "@/components/shared/Settings/useFlags";
 import { useBackend } from "@/providers/BackendProvider";
-import { ProjectsApiError } from "@/services/projects/errors";
+import {
+  ProjectsApiError,
+  ProjectsApiUnavailableError,
+} from "@/services/projects/errors";
 import type { ProjectSummary } from "@/services/projects/types";
 
 import { ProjectsPreview } from "./ProjectsPreview";
@@ -121,7 +124,7 @@ describe("ProjectsPreview", () => {
 
   /** Nobody can start a session on a backend without the Projects API. */
   it("explains a backend without the Projects API instead of inviting one", () => {
-    givenList([], new ProjectsApiError("Failed to list projects", 404));
+    givenList([], new ProjectsApiUnavailableError("Failed to list projects"));
 
     render(<ProjectsPreview />);
 

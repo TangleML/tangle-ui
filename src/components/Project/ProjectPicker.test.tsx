@@ -2,7 +2,10 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ProjectsApiError } from "@/services/projects/errors";
+import {
+  ProjectsApiError,
+  ProjectsApiUnavailableError,
+} from "@/services/projects/errors";
 import type { ProjectPipelineRef } from "@/services/projects/pipelineResource";
 import type { PipelineProjectMembership } from "@/services/projects/usePipelineProjects";
 import { usePipelineProjects } from "@/services/projects/usePipelineProjects";
@@ -272,7 +275,9 @@ describe("ProjectPicker", () => {
   });
 
   it("says the backend has no Projects API rather than that the lookup failed", async () => {
-    given({ error: new ProjectsApiError("Failed to list projects", 404) });
+    given({
+      error: new ProjectsApiUnavailableError("Failed to list projects"),
+    });
     render(<ProjectPicker pipeline={CHURN_MODEL} />);
 
     await open();

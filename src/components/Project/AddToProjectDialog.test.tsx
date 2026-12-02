@@ -4,7 +4,10 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { pointerTo } from "@/services/localPipelines/localPipelinesService";
-import { ProjectsApiError } from "@/services/projects/errors";
+import {
+  ProjectsApiError,
+  ProjectsApiUnavailableError,
+} from "@/services/projects/errors";
 import type { ProjectPipelineRef } from "@/services/projects/pipelineResource";
 import { useAddResourceToProject } from "@/services/projects/useProjectResources";
 import { useReachableProjects } from "@/services/projects/useReachableProjects";
@@ -155,7 +158,10 @@ describe("AddToProjectDialog", () => {
   });
 
   it("explains a backend without the Projects API instead of failing", () => {
-    mockProjects([], new ProjectsApiError("Failed to list projects", 404));
+    mockProjects(
+      [],
+      new ProjectsApiUnavailableError("Failed to list projects"),
+    );
 
     dialog();
 
@@ -163,6 +169,7 @@ describe("AddToProjectDialog", () => {
       screen.getByText("Projects aren't available on this backend"),
     ).toBeInTheDocument();
     expect(screen.queryByText("Error loading projects")).toBeNull();
+    expect(screen.queryByText("No projects yet")).toBeNull();
   });
 
   it("reports any other failure to list the projects", () => {
@@ -172,5 +179,6 @@ describe("AddToProjectDialog", () => {
 
     expect(screen.getByText("Error loading projects")).toBeInTheDocument();
     expect(screen.getByText("Failed to list projects")).toBeInTheDocument();
+    expect(screen.queryByText("No projects yet")).toBeNull();
   });
 });

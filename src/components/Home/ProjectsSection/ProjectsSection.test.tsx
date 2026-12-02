@@ -5,10 +5,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useBackend } from "@/providers/BackendProvider";
-import {
-  ProjectsApiError,
-  WorkspacesApiError,
-} from "@/services/projects/errors";
+import { ProjectsApiUnavailableError } from "@/services/projects/errors";
 import type { ProjectSummary, Workspace } from "@/services/projects/types";
 import { usePinnedProjects } from "@/services/projects/usePinnedProjects";
 import { useWorkspaces } from "@/services/projects/useWorkspaces";
@@ -289,14 +286,14 @@ describe("ProjectsSection", () => {
     beforeEach(() => {
       vi.mocked(useWorkspaces).mockReturnValue({
         data: undefined,
-        error: new WorkspacesApiError("Failed to list workspaces", 404),
+        error: new ProjectsApiUnavailableError("Failed to list workspaces"),
       } as unknown as ReturnType<typeof useWorkspaces>);
     });
 
     it("explains it once instead of reporting the failed list", async () => {
       mockProjects({
         projects: [],
-        error: new ProjectsApiError("Failed to list projects", 404),
+        error: new ProjectsApiUnavailableError("Failed to list projects"),
       });
 
       renderSection();

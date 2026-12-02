@@ -27,6 +27,18 @@ import { PROJECTS_API_UNAVAILABLE } from "./ProjectsApiUnavailableNotice";
 import { useConfirmedResourceRemoval } from "./useConfirmedResourceRemoval";
 import { useRunProjectContext } from "./useRunProjectContext";
 
+const LOOKUP_FAILED = {
+  icon: "CircleExclamationPoint",
+  tone: "critical",
+  text: "Could not look up this pipeline's projects.",
+} as const;
+
+const NO_PROJECTS_API = {
+  icon: "Info",
+  tone: "subdued",
+  text: `${PROJECTS_API_UNAVAILABLE}.`,
+} as const;
+
 interface ProjectPickerProps {
   pipeline: ProjectPipelineRef | undefined;
 }
@@ -57,6 +69,9 @@ export function ProjectPicker({ pipeline }: ProjectPickerProps) {
   const listed = projectOptions(memberships, projectId, projectName);
 
   const label = projectName ?? (projectId ? "Project" : "No project");
+  const lookupNotice = isProjectsApiUnavailable(error)
+    ? NO_PROJECTS_API
+    : LOOKUP_FAILED;
 
   return (
     <>
@@ -114,15 +129,9 @@ export function ProjectPicker({ pipeline }: ProjectPickerProps) {
 
           {error && (
             <InlineStack gap="2" blockAlign="center" className="px-2 py-1.5">
-              <Icon
-                name="CircleExclamationPoint"
-                size="xs"
-                aria-hidden="true"
-              />
-              <Text size="xs" tone="critical">
-                {isProjectsApiUnavailable(error)
-                  ? `${PROJECTS_API_UNAVAILABLE}.`
-                  : `Could not look up this pipeline's projects.`}
+              <Icon name={lookupNotice.icon} size="xs" aria-hidden="true" />
+              <Text size="xs" tone={lookupNotice.tone}>
+                {lookupNotice.text}
               </Text>
             </InlineStack>
           )}

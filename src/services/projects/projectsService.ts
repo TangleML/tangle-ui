@@ -7,7 +7,11 @@ import {
 } from "@/api/sdk.gen";
 import { describeErrorBody } from "@/services/requestFailureMessage";
 
-import { ProjectsApiError } from "./errors";
+import {
+  NOT_FOUND,
+  ProjectsApiError,
+  ProjectsApiUnavailableError,
+} from "./errors";
 import { mapDeleteResult, mapProject, mapProjectSummary } from "./mappers";
 import type {
   CreateProjectInput,
@@ -30,10 +34,10 @@ export async function listProjects(
     },
   });
   if (!result.data) {
-    throw new ProjectsApiError(
-      "Failed to list projects",
-      result.response.status,
-    );
+    const { status } = result.response;
+    throw status === NOT_FOUND
+      ? new ProjectsApiUnavailableError("Failed to list projects")
+      : new ProjectsApiError("Failed to list projects", status);
   }
   return {
     items: result.data.projects.map(mapProjectSummary),

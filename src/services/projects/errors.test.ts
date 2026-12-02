@@ -1,52 +1,31 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  isProjectGone,
   isProjectsApiUnavailable,
-  ProjectResourcesApiError,
   ProjectsApiError,
-  WorkspacesApiError,
+  ProjectsApiUnavailableError,
 } from "./errors";
 
 describe("isProjectsApiUnavailable", () => {
-  it("reads a 404 from listing workspaces as a backend without the API", () => {
+  it("recognises the error the list calls raise for a backend without the API", () => {
     expect(
       isProjectsApiUnavailable(
-        new WorkspacesApiError("Failed to list workspaces", 404),
+        new ProjectsApiUnavailableError("Failed to list projects"),
       ),
     ).toBe(true);
   });
 
-  it("reads a 404 from listing projects as a backend without the API", () => {
-    expect(
-      isProjectsApiUnavailable(
-        new ProjectsApiError("Failed to list projects", 404),
-      ),
-    ).toBe(true);
+  it("does not take a project that is gone for a missing API", () => {
+    const gone = new ProjectsApiError("Failed to fetch project p1", 404);
+
+    expect(isProjectsApiUnavailable(gone)).toBe(false);
+    expect(isProjectGone(gone)).toBe(true);
   });
 
-  it("leaves any other failure to be reported as it is", () => {
+  it("does not take a missing API for a project that is gone", () => {
     expect(
-      isProjectsApiUnavailable(
-        new WorkspacesApiError("Failed to list workspaces", 500),
-      ),
-    ).toBe(false);
-    expect(
-      isProjectsApiUnavailable(
-        new ProjectsApiError("Failed to list projects", 403),
-      ),
-    ).toBe(false);
-  });
-
-  it("does not take a 404 from elsewhere for a missing Projects API", () => {
-    expect(
-      isProjectsApiUnavailable(
-        new ProjectResourcesApiError("Failed to list resources", 404),
-      ),
-    ).toBe(false);
-    expect(
-      isProjectsApiUnavailable(
-        Object.assign(new Error("Not Found"), { status: 404 }),
-      ),
+      isProjectGone(new ProjectsApiUnavailableError("Failed to list projects")),
     ).toBe(false);
   });
 

@@ -2,7 +2,10 @@ import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useFlagValue } from "@/components/shared/Settings/useFlags";
-import { WorkspacesApiError } from "@/services/projects/errors";
+import {
+  ProjectsApiUnavailableError,
+  WorkspacesApiError,
+} from "@/services/projects/errors";
 import { useWorkspaces } from "@/services/projects/useWorkspaces";
 
 import { DashboardProjectsView } from "./DashboardProjectsView";
@@ -85,7 +88,7 @@ describe("DashboardProjectsView", () => {
      */
     it("offers no session to start on a backend without the Projects API", () => {
       mockWorkspacesError(
-        new WorkspacesApiError("Failed to list workspaces", 404),
+        new ProjectsApiUnavailableError("Failed to list workspaces"),
       );
 
       render(<DashboardProjectsView />);
