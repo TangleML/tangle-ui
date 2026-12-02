@@ -6,7 +6,7 @@
 //   1. Set up and run Tangent (the tangent-shell sibling repo).
 //   2. Seed the `tangle-oss` agent bundle into Tangent's marketplace.
 //   3. Ensure the Tangle API has an active workspace pointing at local Tangent.
-//   4. Launch tangle-ui (dev) with the Projects/Tangent beta flags on.
+//   4. Launch tangle-ui (dev); turn Projects and Tangent on under Settings → Beta Features.
 //
 // Tangent runs in the background; tangle-ui runs in the foreground. Ctrl-C (or
 // any exit) tears the background Tangent processes down.
@@ -445,8 +445,8 @@ async function startUi(): Promise<void> {
     await fs.writeFile(envFile, "");
   }
 
-  // Projects + Tangent beta flags default to on in src/flags.ts. VITE_ENABLE_TANGENT
-  // keeps the Tangent flag's Settings toggle unlocked (its build-time canEnable gate).
+  // VITE_ENABLE_TANGENT unlocks the Tangent toggle in Settings (its build-time
+  // canEnable gate); the Projects and Tangent flags themselves default to off.
   await setEnvVar(envFile, "VITE_ENABLE_TANGENT", "true");
   await setEnvVar(envFile, "VITE_BACKEND_API_URL", TANGLE_API_URL);
 
@@ -458,6 +458,9 @@ async function startUi(): Promise<void> {
   );
   info(
     `Tangent embeds from ${TANGENT_WEB_URL}; Tangle API at ${TANGLE_API_URL}`,
+  );
+  info(
+    "Turn on Projects and Tangent under Settings → Beta Features in the app.",
   );
   // Foreground so the signal/exit handlers still tear Tangent down on Ctrl-C.
   await run("pnpm", ["start"], UI_DIR, { TANGLE_UI_PORT });
