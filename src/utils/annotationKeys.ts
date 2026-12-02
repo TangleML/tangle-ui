@@ -24,6 +24,7 @@ export const PROJECT_ID_ANNOTATION_PREFIX = "tangleml.com/project/id/";
 export const BACKEND_ANNOTATION_PREFIX = "system/";
 export const REMOTE_PIPELINE_ID_ANNOTATION =
   "tangleml.com/user-pipeline/pipeline-id";
+export const EDITOR_PIPELINE_ID_ANNOTATION = "tangleml.com/editor/pipeline-id";
 export const PROVISIONAL_NAME_ANNOTATION = "tangleml.com/provisional-name";
 
 export const WEB_APP_RUN_SOURCE = "web-app";
