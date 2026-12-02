@@ -2,21 +2,23 @@
 //
 // One-shot local OSS dev environment: Tangle + Tangent.
 //
-// Orchestrates four stages:
-//   1. Set up and run Tangent (the tangent-shell sibling repo).
-//   2. Seed the `tangle-oss` agent bundle into Tangent's marketplace.
-//   3. Ensure the Tangle API has an active workspace pointing at local Tangent.
-//   4. Launch tangle-ui (dev); turn Projects and Tangent on under Settings → Beta Features.
+// Orchestrates three stages:
+//   1. Run Tangent (the tangent-shell sibling repo) through its own
+//      start_local.sh, which installs `pi`, seeds the `tangle-oss` agent bundle
+//      and wires LLM credentials into tangent-shell/.env.
+//   2. Ensure the Tangle API has an active workspace pointing at local Tangent
+//      and naming its bundle.
+//   3. Launch tangle-ui (dev); turn Projects and Tangent on under Settings → Beta Features.
 //
 // Tangent runs in the background; tangle-ui runs in the foreground. Ctrl-C (or
 // any exit) tears the background Tangent processes down.
 //
-// All ports and paths are env-overridable; see the Config block below. Secrets
-// (PI_PROXY_URL / PI_PROXY_API_KEY) are read from the environment and written
-// into tangent-shell/.env so Tangent's `pi` agents can reach an LLM proxy.
+// All ports and paths are env-overridable; see the Config block below. LLM
+// credentials (OPENAI_API_KEY / ANTHROPIC_API_KEY, or PI_PROXY_URL with
+// PI_PROXY_API_KEY for a gateway) pass through to start_local.sh.
 //
-// Cross-platform: runs on macOS, Linux, and Windows via tsx. Usage:
-//   PI_PROXY_URL=https://proxy... PI_PROXY_API_KEY=sk-... pnpm oss:dev
+// Needs bash for start_local.sh, so on Windows run it in WSL or Git Bash. Usage:
+//   OPENAI_API_KEY=sk-... pnpm oss:dev
 
 import { type ChildProcess, spawn } from "node:child_process";
 import fs from "node:fs/promises";
@@ -52,7 +54,8 @@ const WORKSPACE_CREATE_BODY = env.WORKSPACE_CREATE_BODY ?? "";
 const PI_PROXY_URL = env.PI_PROXY_URL ?? "";
 const PI_PROXY_API_KEY = env.PI_PROXY_API_KEY ?? "";
 
-const HEALTH_TIMEOUT = Number(env.HEALTH_TIMEOUT ?? "120");
+// The first start installs Tangent's dependencies and `pi` before it serves.
+const HEALTH_TIMEOUT = Number(env.HEALTH_TIMEOUT ?? "300");
 
 const info = (msg: string) => console.log(`\x1b[1;34m[dev-oss]\x1b[0m ${msg}`);
 const warn = (msg: string) =>
@@ -140,14 +143,28 @@ function spawnBackground(
   command: string,
   args: string[],
   cwd: string,
+  extraEnv?: Record<string, string>,
 ): ChildProcess {
   return spawn([command, ...args].join(" "), {
     cwd,
     stdio: "inherit",
     shell: true,
     detached: !isWindows,
-    env: { ...process.env },
+    env: { ...process.env, ...extraEnv },
   });
+}
+
+function portOf(url: string): string {
+  const parsed = new URL(url);
+  return parsed.port || (parsed.protocol === "https:" ? "443" : "80");
+}
+
+function hasLlmCredentials(): boolean {
+  return Boolean(
+    env.OPENAI_API_KEY ||
+    env.ANTHROPIC_API_KEY ||
+    (PI_PROXY_URL && PI_PROXY_API_KEY),
+  );
 }
 
 function commandExists(cmd: string): Promise<boolean> {
@@ -241,6 +258,25 @@ function extractTotalCount(data: unknown): number {
   return 0;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function findWorkspacesWithoutBundle(data: unknown): string[] {
+  if (!isRecord(data) || !Array.isArray(data.workspaces)) {
+    return [];
+  }
+  return data.workspaces
+    .filter(isRecord)
+    .filter((workspace) => {
+      const bundleId = isRecord(workspace.data)
+        ? workspace.data.tangentBundleId
+        : undefined;
+      return typeof bundleId !== "string" || bundleId.trim().length === 0;
+    })
+    .map((workspace) => String(workspace.name ?? workspace.id));
+}
+
 async function promptYesNo(question: string): Promise<boolean> {
   if (!process.stdin.isTTY) {
     return false;
@@ -284,14 +320,16 @@ async function preflight(): Promise<void> {
 
   await ensureTangentRepo();
 
-  if (!(await commandExists("pi")) && !env.PI_BIN) {
-    warn(
-      "'pi' agent binary not on PATH (set PI_BIN). Tangent will boot but agents cannot respond.",
-    );
+  if (isWindows && !(await commandExists("bash"))) {
+    err("Tangent's start_local.sh needs bash. Run this in WSL or Git Bash.");
+    process.exit(1);
   }
-  if (!PI_PROXY_URL || !PI_PROXY_API_KEY) {
+  if (!hasLlmCredentials()) {
     warn(
-      "PI_PROXY_URL / PI_PROXY_API_KEY not set. Tangent agents need an LLM proxy to reply.",
+      "No LLM credentials in the environment, so Tangent's agents can't answer unless tangent-shell/.env already has some.",
+    );
+    warn(
+      "Re-run with OPENAI_API_KEY or ANTHROPIC_API_KEY, or with both PI_PROXY_URL and PI_PROXY_API_KEY for an LLM gateway.",
     );
   }
 }
@@ -304,33 +342,15 @@ async function startTangent(): Promise<void> {
     return;
   }
 
-  const envFile = path.join(TANGENT_DIR, ".env");
-  if (!(await pathExists(envFile, "file"))) {
-    info(`Creating ${envFile} from .env.example`);
-    await fs.copyFile(path.join(TANGENT_DIR, ".env.example"), envFile);
-  }
-  await setEnvVar(envFile, "TANGLE_API_URL", TANGLE_API_URL);
-  await setEnvVar(envFile, "TANGLE_BASE_URL", TANGLE_API_URL);
-  await setEnvVar(envFile, "VITE_DEFAULT_SESSION_BUNDLE_ID", BUNDLE_ID);
-  if (PI_PROXY_URL) {
-    await setEnvVar(envFile, "PI_PROXY_URL", PI_PROXY_URL);
-  }
-  if (PI_PROXY_API_KEY) {
-    await setEnvVar(envFile, "PI_PROXY_API_KEY", PI_PROXY_API_KEY);
-  }
-
-  info("Installing Tangent dependencies (pnpm install)...");
-  await run("pnpm", ["install"], TANGENT_DIR);
-
-  // Stage 2 (seed): idempotent -- a no-op once the marketplace is populated, and
-  // duplicate ZIPs are skipped. Seeds every examples/<id>/ bundle, incl. tangle-oss.
-  info(`Seeding agent bundles (incl. ${BUNDLE_ID})...`);
-  await run("pnpm", ["seed"], TANGENT_DIR);
-
   info(
-    `Starting Tangent (pnpm dev): server ${TANGENT_SERVER_URL}, web ${TANGENT_WEB_URL}`,
+    `Starting Tangent (start_local.sh): server ${TANGENT_SERVER_URL}, web ${TANGENT_WEB_URL}`,
   );
-  tangentProc = spawnBackground("pnpm", ["dev"], TANGENT_DIR);
+  tangentProc = spawnBackground("bash", ["start_local.sh"], TANGENT_DIR, {
+    WEB_PORT: portOf(TANGENT_WEB_URL),
+    SERVER_PORT: portOf(TANGENT_SERVER_URL),
+    TANGLE_API_URL,
+    VITE_DEFAULT_SESSION_BUNDLE_ID: BUNDLE_ID,
+  });
   tangentProc.on("exit", (code, signal) => {
     tangentExit = { code, signal };
     tangentProc = null;
@@ -342,7 +362,7 @@ async function startTangent(): Promise<void> {
     }
     const status = tangentExit.signal ?? tangentExit.code;
     return (
-      `Tangent (pnpm dev) exited (${status}) before becoming healthy; see its logs above. ` +
+      `Tangent (start_local.sh) exited (${status}) before becoming healthy; see its logs above. ` +
       `A common cause is a native module (e.g. better-sqlite3) built for a different Node.js ` +
       `version. Try: (cd "${TANGENT_DIR}" && pnpm rebuild)`
     );
@@ -376,10 +396,13 @@ async function ensureWorkspace(): Promise<void> {
   }
 
   let count = 0;
+  let workspacesWithoutBundle: string[] = [];
   try {
     const res = await fetch(`${TANGLE_API_URL}/api/workspaces/`);
     if (res.ok) {
-      count = extractTotalCount(await res.json());
+      const data: unknown = await res.json();
+      count = extractTotalCount(data);
+      workspacesWithoutBundle = findWorkspacesWithoutBundle(data);
     }
   } catch {
     count = 0;
@@ -390,6 +413,14 @@ async function ensureWorkspace(): Promise<void> {
     info(
       `In dev, tangle-ui falls back to ${TANGENT_WEB_URL} when a workspace has no tangentBaseUrl.`,
     );
+    if (workspacesWithoutBundle.length > 0) {
+      warn(
+        `These workspaces don't set tangentBundleId in their data, so their sessions ask for the "tangle" bundle: ${workspacesWithoutBundle.join(", ")}.`,
+      );
+      warn(
+        `Tangent here has "${BUNDLE_ID}". Set "tangentBundleId": "${BUNDLE_ID}" in a workspace's data to use it.`,
+      );
+    }
     return;
   }
 
@@ -399,7 +430,7 @@ async function ensureWorkspace(): Promise<void> {
       name: WORKSPACE_NAME,
       description: "Local OSS workspace",
       is_active: true,
-      data: { tangentBaseUrl: TANGENT_WEB_URL },
+      data: { tangentBaseUrl: TANGENT_WEB_URL, tangentBundleId: BUNDLE_ID },
     });
 
   info(
@@ -449,9 +480,9 @@ async function startUi(): Promise<void> {
   // canEnable gate); the Projects and Tangent flags themselves default to off.
   await setEnvVar(envFile, "VITE_ENABLE_TANGENT", "true");
   await setEnvVar(envFile, "VITE_BACKEND_API_URL", TANGLE_API_URL);
-
-  info("Installing tangle-ui dependencies (pnpm install)...");
-  await run("pnpm", ["install"], UI_DIR);
+  // Tangent's agent works on the pipelines a project links to, so they have to
+  // live on the backend rather than in this browser's storage.
+  await setEnvVar(envFile, "VITE_REMOTE_PIPELINES", "true");
 
   info(
     `Starting tangle-ui at http://localhost:${TANGLE_UI_PORT} (dev). Ctrl-C stops everything.`,
