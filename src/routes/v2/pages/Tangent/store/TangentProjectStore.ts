@@ -134,6 +134,7 @@ export class TangentProjectStore {
 
   @observable.ref accessor openTabs: OpenTabs;
   @observable accessor tangentBaseUrl: string | null = null;
+  @observable accessor bundleId: string = TANGENT_BUNDLE_ID;
   @observable.shallow accessor chatBySession = new Map<string, ChatSlice>();
 
   // Live tab wiring is intentionally non-observable: it's registered/read by the
@@ -163,6 +164,10 @@ export class TangentProjectStore {
 
   @action setTangentBaseUrl(baseUrl: string | null) {
     this.tangentBaseUrl = baseUrl;
+  }
+
+  @action setBundleId(bundleId: string) {
+    this.bundleId = bundleId;
   }
 
   @action setSessionIo(io: TangentSessionIo) {
@@ -242,6 +247,7 @@ export class TangentProjectStore {
     const io = this.#io;
     if (!io) return false;
     const previous = this.activeSessionId;
+    const bundleId = this.bundleId;
     runInAction(() => {
       this.isStartingSession = true;
       this.sessionStartError = undefined;
@@ -279,7 +285,7 @@ export class TangentProjectStore {
         memory: shared?.memory ?? BUNDLE_KNOWLEDGE_BINDING,
       });
       const { sessionId } = await io
-        .newSession(prompt, TANGENT_BUNDLE_ID, sessionOptions(sharedMemory))
+        .newSession(prompt, bundleId, sessionOptions(sharedMemory))
         .catch((error: unknown) => {
           if (!sharedMemory || isMissingBundleError(error)) throw error;
           // The stored folder id may be unknown to this Tangent server (base
@@ -289,11 +295,7 @@ export class TangentProjectStore {
             "Failed to start a session with the project's shared folder; retrying without it",
             error,
           );
-          return io.newSession(
-            prompt,
-            TANGENT_BUNDLE_ID,
-            sessionOptions(undefined),
-          );
+          return io.newSession(prompt, bundleId, sessionOptions(undefined));
         });
       const resource = await io.attachSession(sessionId, options?.name);
       runInAction(() => {
@@ -306,7 +308,7 @@ export class TangentProjectStore {
       }
       return true;
     } catch (error) {
-      const message = describeSessionStartError(error);
+      const message = describeSessionStartError(error, bundleId);
       runInAction(() => {
         this.sessionStartError = message;
       });

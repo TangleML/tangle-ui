@@ -1,4 +1,3 @@
-import { TANGENT_BUNDLE_ID } from "@/routes/v2/pages/Tangent/constants";
 import { getErrorMessage, safeJsonParse } from "@/utils/string";
 import { isRecord } from "@/utils/typeGuards";
 
@@ -18,9 +17,12 @@ export function isMissingBundleError(error: unknown): boolean {
   return tangentMessage(error) === MISSING_BUNDLE;
 }
 
-export function describeSessionStartError(error: unknown): string {
+export function describeSessionStartError(
+  error: unknown,
+  bundleId: string,
+): string {
   if (isMissingBundleError(error)) {
-    return `This Tangent server doesn't have the "${TANGENT_BUNDLE_ID}" agent bundle installed.`;
+    return `This Tangent server doesn't have the "${bundleId}" agent bundle installed. To use a different bundle, set "tangentBundleId" in the workspace's data.`;
   }
   return tangentMessage(error);
 }

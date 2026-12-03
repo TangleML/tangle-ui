@@ -48,7 +48,7 @@ The local backend (`start_local.sh`) accepts requests from any `http://localhost
 **Projects** groups pipelines, runs and documents, and every project belongs to a workspace. **Tangent** turns a project into a chat with an agent that can build, run and debug its pipelines. Both are beta features and are off by default. Turn them on under **Settings → Beta Features** once you have a backend that supports them:
 
 - **Projects** needs a Tangle backend that includes the Projects API (workspaces and projects). The released open-source backend does not include it yet. The backend also needs at least one active workspace. An admin can create one with **Create Workspace** in the backend's API docs (`<backend URL>/docs`).
-- **Tangent** needs Projects, a running [Tangent shell](https://github.com/TangleML/tangent-shell), and the app started with `VITE_ENABLE_TANGENT=true`; without that variable the Tangent toggle stays locked. In development the app looks for the shell at `http://localhost:5173`. `pnpm oss:dev` sets up and starts the shell next to the app.
+- **Tangent** needs Projects, a running [Tangent shell](https://github.com/TangleML/tangent-shell), and the app started with `VITE_ENABLE_TANGENT=true`; without that variable the Tangent toggle stays locked. In development the app looks for the shell at `http://localhost:5173`. Sessions use the agent bundle named in the workspace's data as `tangentBundleId`, or `tangle` when it isn't set; the open-source shell ships `tangle-oss`, so a workspace that uses it sets `"tangentBundleId": "tangle-oss"`. `pnpm oss:dev` sets up and starts the shell next to the app.
 
 ### AI provider configuration
 

@@ -800,10 +800,29 @@ describe("TangentProjectStore.startSession", () => {
 
     await expect(store.startSession()).resolves.toBe(false);
 
-    const message = `This Tangent server doesn't have the "${TANGENT_BUNDLE_ID}" agent bundle installed.`;
+    const message = `This Tangent server doesn't have the "${TANGENT_BUNDLE_ID}" agent bundle installed. To use a different bundle, set "tangentBundleId" in the workspace's data.`;
     expect(io.newSession).toHaveBeenCalledTimes(1);
     expect(io.notify).toHaveBeenCalledWith(message, "error");
     expect(store.sessionStartError).toBe(message);
+  });
+
+  it("starts sessions with the workspace's bundle and names it when it is missing", async () => {
+    const store = new TangentProjectStore("project-1");
+    const io = makeSessionIo(null);
+    io.newSession.mockRejectedValue(
+      new Error('{"error":"Agent bundle not found"}'),
+    );
+    store.setSessionIo(io);
+    store.setBundleId("tangle-oss");
+
+    await store.startSession();
+
+    expect(io.newSession).toHaveBeenCalledWith(
+      "",
+      "tangle-oss",
+      expect.anything(),
+    );
+    expect(store.sessionStartError).toContain('the "tangle-oss" agent bundle');
   });
 
   it("reads the message out of a refusal's JSON body", async () => {

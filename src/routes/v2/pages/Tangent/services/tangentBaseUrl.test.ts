@@ -1,8 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { DEV_TANGENT_BASE_URL } from "@/routes/v2/pages/Tangent/constants";
+import {
+  DEV_TANGENT_BASE_URL,
+  TANGENT_BUNDLE_ID,
+} from "@/routes/v2/pages/Tangent/constants";
 
-import { resolveTangentBaseUrl } from "./tangentBaseUrl";
+import {
+  resolveTangentBaseUrl,
+  resolveTangentBundleId,
+} from "./tangentBaseUrl";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -108,5 +114,22 @@ describe("resolveTangentBaseUrl", () => {
         localAddress: null,
       });
     });
+  });
+});
+
+describe("resolveTangentBundleId", () => {
+  it("uses the bundle the workspace names", () => {
+    expect(resolveTangentBundleId({ tangentBundleId: " tangle-oss " })).toBe(
+      "tangle-oss",
+    );
+  });
+
+  it.each([
+    ["no metadata", null],
+    ["no tangentBundleId", { tangentBaseUrl: "https://tangent.example.com" }],
+    ["a blank tangentBundleId", { tangentBundleId: "  " }],
+    ["a non-string tangentBundleId", { tangentBundleId: 7 }],
+  ])("falls back to the default bundle for %s", (_case, metadata) => {
+    expect(resolveTangentBundleId(metadata)).toBe(TANGENT_BUNDLE_ID);
   });
 });
