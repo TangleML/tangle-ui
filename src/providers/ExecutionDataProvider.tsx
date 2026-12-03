@@ -7,7 +7,10 @@ import type {
   GetGraphExecutionStateResponse,
   PipelineRunResponse,
 } from "@/api/types.gen";
-import { usePipelineRunData } from "@/hooks/usePipelineRunData";
+import {
+  useExecutionQueryData,
+  usePipelineRunData,
+} from "@/hooks/usePipelineRunData";
 import {
   createRequiredContext,
   useRequiredContext,
@@ -53,16 +56,16 @@ const buildPathKey = (path: string[]) => path.join(PATH_DELIMITER);
 
 const findExecutionIdAtPath = (
   path: string[],
-  runId: string | null | undefined,
+  rootExecutionId: string | undefined,
   rootDetails: GetExecutionInfoResponse | undefined,
   cache: Map<string, CachedExecutionData>,
   queryClient: ReturnType<typeof useQueryClient>,
 ): string => {
-  if (!runId) {
+  if (!rootExecutionId) {
     return "";
   }
 
-  let currentId = runId;
+  let currentId = rootExecutionId;
   let currentDetails = rootDetails;
 
   for (let i = ROOT_PATH_START_INDEX; i < path.length; i++) {
@@ -128,11 +131,7 @@ export function ExecutionDataProvider({
   const { details: rootDetails, state: rootState } = executionData ?? {};
   const runId = rootDetails?.pipeline_run_id;
 
-  const metadataQueryId =
-    runId ??
-    (rootExecutionId && pipelineRunId === rootExecutionId
-      ? undefined
-      : pipelineRunId);
+  const metadataQueryId = runId ?? pipelineRunId;
 
   const {
     data: metadata,
@@ -188,7 +187,7 @@ export function ExecutionDataProvider({
 
     return findExecutionIdAtPath(
       currentSubgraphPath,
-      runId,
+      rootExecutionId,
       rootDetails,
       executionDataCache.current,
       queryClient,
@@ -197,6 +196,7 @@ export function ExecutionDataProvider({
     subgraphExecutionId,
     currentSubgraphPath,
     runId,
+    rootExecutionId,
     rootDetails,
     isAtRoot,
     queryClient,
@@ -206,7 +206,9 @@ export function ExecutionDataProvider({
     executionData: nestedExecutionData,
     isLoading: isNestedLoading,
     error: nestedError,
-  } = usePipelineRunData(currentExecutionId || "");
+  } = useExecutionQueryData(
+    (isAtRoot ? rootExecutionId : currentExecutionId) || "",
+  );
 
   const { details: nestedDetails, state: nestedState } =
     nestedExecutionData ?? {};
