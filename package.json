@@ -97,7 +97,7 @@
     "@types/gapi": "^0.0.47",
     "@types/papaparse": "^5.5.2",
     "@xyflow/react": "^12.12.1",
-    "@xyflow/system": "^0.0.84",
+    "@xyflow/system": "^1.0.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
