@@ -11,12 +11,7 @@ import {
   flattenExecutionStatusStats,
   isExecutionComplete,
 } from "@/utils/executionStatus";
-import { RemoteAuthError } from "@/utils/fetchWithErrorHandling";
-
-const NUM_RETRIES = 3;
-
-const retryUnlessAuth = (failureCount: number, error: Error) =>
-  !(error instanceof RemoteAuthError) && failureCount < NUM_RETRIES;
+import { retryUnlessAuthOrNotFound } from "@/utils/fetchWithErrorHandling";
 
 export const useExecutionQueryData = (executionId: string) => {
   const { backendUrl } = useBackend();
@@ -34,7 +29,7 @@ export const useExecutionQueryData = (executionId: string) => {
       return fetchExecutionDetails(rootExecutionId, backendUrl);
     },
     staleTime: 1 * HOURS,
-    retry: retryUnlessAuth,
+    retry: retryUnlessAuthOrNotFound,
   });
 
   const {
@@ -70,7 +65,7 @@ export const useExecutionQueryData = (executionId: string) => {
       return false;
     },
     staleTime: 5000,
-    retry: retryUnlessAuth,
+    retry: retryUnlessAuthOrNotFound,
   });
 
   return {
@@ -98,7 +93,7 @@ export const usePipelineRunData = (runId: string) => {
     },
     enabled: !!runId && runId.length > 0,
     staleTime: Infinity,
-    retry: retryUnlessAuth,
+    retry: retryUnlessAuthOrNotFound,
   });
 
   const {

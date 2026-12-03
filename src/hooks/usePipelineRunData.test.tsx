@@ -13,7 +13,7 @@ import {
   fetchExecutionState,
   fetchPipelineRun,
 } from "@/services/executionService";
-import { RemoteAuthError } from "@/utils/fetchWithErrorHandling";
+import { HttpError, RemoteAuthError } from "@/utils/fetchWithErrorHandling";
 
 import {
   useExecutionQueryData,
@@ -162,6 +162,34 @@ describe("usePipelineRunData", () => {
 
     await waitFor(() => {
       expect(result.current.error).toBe(authError);
+    });
+
+    expect(fetchPipelineRun).toHaveBeenCalledTimes(1);
+    expect(fetchExecutionDetails).not.toHaveBeenCalled();
+  });
+
+  it("does not retry the run lookup when the run is not found", async () => {
+    const retryingQueryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retryDelay: 0 },
+      },
+    });
+    const notFound = new HttpError(
+      `HTTP 404 Not Found: Run not found (URL: ${BACKEND_URL}/api/pipeline_runs/${RUN_ID})`,
+      404,
+    );
+    vi.mocked(fetchPipelineRun).mockRejectedValue(notFound);
+
+    const { result } = renderHook(() => usePipelineRunData(RUN_ID), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={retryingQueryClient}>
+          {children}
+        </QueryClientProvider>
+      ),
+    });
+
+    await waitFor(() => {
+      expect(result.current.error).toBe(notFound);
     });
 
     expect(fetchPipelineRun).toHaveBeenCalledTimes(1);
