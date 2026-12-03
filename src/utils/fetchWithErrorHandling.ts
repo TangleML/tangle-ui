@@ -8,6 +8,25 @@ export class RemoteAuthError extends Error {
   }
 }
 
+export class HttpError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    // The name stays "Error": the Bugsnag handler (src/services/errorManagement/bugsnag.ts) normalises
+    // grouping only for errors whose class is "Error"; the subclass exists for `instanceof` and `status`.
+    Object.setPrototypeOf(this, HttpError.prototype);
+  }
+}
+
+const NUM_RETRIES = 3;
+
+export const retryUnlessAuthOrNotFound = (failureCount: number, error: Error) =>
+  !(error instanceof RemoteAuthError) &&
+  !(error instanceof HttpError && error.status === 404) &&
+  failureCount < NUM_RETRIES;
+
 export const fetchWithErrorHandling = async (
   url: string,
   options?: RequestInit,
@@ -41,11 +60,12 @@ export const fetchWithErrorHandling = async (
     }
 
     if (response.status === 403) {
-      throw new Error(message || "Access denied (403)");
+      throw new HttpError(message || "Access denied (403)", response.status);
     }
 
-    throw new Error(
+    throw new HttpError(
       `HTTP ${response.status} ${response.statusText}: ${message} (URL: ${url})`,
+      response.status,
     );
   }
 

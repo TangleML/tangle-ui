@@ -70,6 +70,7 @@ vi.mock("@/services/executionService", async (importOriginal) => {
 const mockUsePipelineRunData = vi.fn();
 vi.mock("@/hooks/usePipelineRunData", () => ({
   usePipelineRunData: () => mockUsePipelineRunData(),
+  useExecutionQueryData: () => mockUsePipelineRunData(),
 }));
 
 const mockUseComponentSpec = vi.fn();

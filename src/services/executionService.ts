@@ -24,6 +24,7 @@ import {
 import {
   fetchWithErrorHandling,
   RemoteAuthError,
+  retryUnlessAuthOrNotFound,
 } from "@/utils/fetchWithErrorHandling";
 import { rateLimit } from "@/utils/rateLimit";
 
@@ -81,7 +82,7 @@ export const useFetchPipelineRunMetadata = (runId: string | undefined) => {
     enabled: !!runId,
     refetchOnWindowFocus: false,
     staleTime: TWENTY_FOUR_HOURS_IN_MS,
-    retry: retryUnlessAuth,
+    retry: retryUnlessAuthOrNotFound,
   });
 };
 
