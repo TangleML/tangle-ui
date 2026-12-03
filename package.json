@@ -63,7 +63,7 @@
     "@dagrejs/dagre": "^3.1.4",
     "@dnd-kit/core": "^6.3.1",
     "@hey-api/client-fetch": "^0.13.1",
-    "@hyperjump/browser": "^1.6.0",
+    "@hyperjump/browser": "^2.0.0",
     "@hyperjump/json-schema": "^1.18.1",
     "@monaco-editor/react": "^4.7.0",
     "@openai/agents": "^0.23.0",
