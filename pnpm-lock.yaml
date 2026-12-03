@@ -97,13 +97,13 @@ importers:
         version: 4.3.5(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       '@tangent/embed-react':
         specifier: github:TangleML/tangent-shell#main&path:packages/embed-react
-        version: https://codeload.github.com/TangleML/tangent-shell/tar.gz/eadf39bc9f47fb6c43bd2f434daeaf24e91d149f#path:packages/embed-react(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: https://codeload.github.com/TangleML/tangent-shell/tar.gz/8f7c2991b9fc9d4439d741178c7ff30c03c85354#path:packages/embed-react(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tangent/remote-subagent':
         specifier: github:TangleML/tangent-shell#main&path:packages/remote-subagent
-        version: https://codeload.github.com/TangleML/tangent-shell/tar.gz/eadf39bc9f47fb6c43bd2f434daeaf24e91d149f#path:packages/remote-subagent
+        version: https://codeload.github.com/TangleML/tangent-shell/tar.gz/8f7c2991b9fc9d4439d741178c7ff30c03c85354#path:packages/remote-subagent
       '@tangent/shared':
         specifier: github:TangleML/tangent-shell#main&path:packages/shared
-        version: https://codeload.github.com/TangleML/tangent-shell/tar.gz/eadf39bc9f47fb6c43bd2f434daeaf24e91d149f#path:packages/shared
+        version: https://codeload.github.com/TangleML/tangent-shell/tar.gz/8f7c2991b9fc9d4439d741178c7ff30c03c85354#path:packages/shared
       '@tanstack/history':
         specifier: 1.162.5
         version: 1.162.5
@@ -237,8 +237,8 @@ importers:
         specifier: ^4.8.4
         version: 4.8.4
       tailwind-merge:
-        specifier: ^3.7.2
-        version: 3.7.2
+        specifier: ^3.7.3
+        version: 3.7.3
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
@@ -2654,19 +2654,19 @@ packages:
     peerDependencies:
       vite: ^5.2.0 || ^6 || ^7 || ^8
 
-  '@tangent/embed-react@https://codeload.github.com/TangleML/tangent-shell/tar.gz/eadf39bc9f47fb6c43bd2f434daeaf24e91d149f#path:packages/embed-react':
-    resolution: {path: packages/embed-react, tarball: https://codeload.github.com/TangleML/tangent-shell/tar.gz/eadf39bc9f47fb6c43bd2f434daeaf24e91d149f}
+  '@tangent/embed-react@https://codeload.github.com/TangleML/tangent-shell/tar.gz/8f7c2991b9fc9d4439d741178c7ff30c03c85354#path:packages/embed-react':
+    resolution: {path: packages/embed-react, tarball: https://codeload.github.com/TangleML/tangent-shell/tar.gz/8f7c2991b9fc9d4439d741178c7ff30c03c85354}
     version: 0.1.1
     peerDependencies:
       react: ^19.0.0
       react-dom: ^19.0.0
 
-  '@tangent/remote-subagent@https://codeload.github.com/TangleML/tangent-shell/tar.gz/eadf39bc9f47fb6c43bd2f434daeaf24e91d149f#path:packages/remote-subagent':
-    resolution: {path: packages/remote-subagent, tarball: https://codeload.github.com/TangleML/tangent-shell/tar.gz/eadf39bc9f47fb6c43bd2f434daeaf24e91d149f}
+  '@tangent/remote-subagent@https://codeload.github.com/TangleML/tangent-shell/tar.gz/8f7c2991b9fc9d4439d741178c7ff30c03c85354#path:packages/remote-subagent':
+    resolution: {path: packages/remote-subagent, tarball: https://codeload.github.com/TangleML/tangent-shell/tar.gz/8f7c2991b9fc9d4439d741178c7ff30c03c85354}
     version: 0.0.0
 
-  '@tangent/shared@https://codeload.github.com/TangleML/tangent-shell/tar.gz/eadf39bc9f47fb6c43bd2f434daeaf24e91d149f#path:packages/shared':
-    resolution: {path: packages/shared, tarball: https://codeload.github.com/TangleML/tangent-shell/tar.gz/eadf39bc9f47fb6c43bd2f434daeaf24e91d149f}
+  '@tangent/shared@https://codeload.github.com/TangleML/tangent-shell/tar.gz/8f7c2991b9fc9d4439d741178c7ff30c03c85354#path:packages/shared':
+    resolution: {path: packages/shared, tarball: https://codeload.github.com/TangleML/tangent-shell/tar.gz/8f7c2991b9fc9d4439d741178c7ff30c03c85354}
     version: 0.0.0
 
   '@tanstack/history@1.162.5':
@@ -5092,6 +5092,11 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
+  playwright-core@1.65.2:
+    resolution: {integrity: sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA==}
+    engines: {node: '>=20'}
+    hasBin: true
+
   playwright@1.65.1:
     resolution: {integrity: sha512-vJ1FuoOrNwOKHUIVEvSt3jT1L+wjjDpwhwIstKtfvTh8XIG4FG4bIFuvNdMxi81LGfAhUgUZleVFaOLY4RIUUw==}
     engines: {node: '>=20'}
@@ -5678,8 +5683,8 @@ packages:
     resolution: {integrity: sha512-yEFYrVhod+hdNyx7g5Bnkkb0G6si8HJurOoOEgC8B/O0uXLHlaey/65KRv6cuWBNhBgHKAROVpc7QyYqE5gFng==}
     engines: {node: '>=20'}
 
-  tailwind-merge@3.7.2:
-    resolution: {integrity: sha512-iChEpEKqfjoBSXyv5GskXgJ6KaXqRyeOTpnP2U+Kjj2JPEAp2w5VKaHtV2VziHdOvFJXnEpV0rTh/uMsZxBAgg==}
+  tailwind-merge@3.7.3:
+    resolution: {integrity: sha512-mso1nJGehpi+6B8vjy21KqSBRiH07O2gTohSaf7TjbNTYRtT8CHqKJ+6IykDEhfE8e1UpKX7Cx5WjL3QI7jbrQ==}
 
   tailwindcss-animate@1.0.7:
     resolution: {integrity: sha512-bl6mpH3T7I3UFxuvDEXLxy/VuFxBk5bbzplh7tXI68mwMokNYd1t9qPBHlnyTwfa4JGC4zP516I1hYYtQ/vspA==}
@@ -8251,21 +8256,21 @@ snapshots:
       tailwindcss: 4.3.5
       vite: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
 
-  '@tangent/embed-react@https://codeload.github.com/TangleML/tangent-shell/tar.gz/eadf39bc9f47fb6c43bd2f434daeaf24e91d149f#path:packages/embed-react(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@tangent/embed-react@https://codeload.github.com/TangleML/tangent-shell/tar.gz/8f7c2991b9fc9d4439d741178c7ff30c03c85354#path:packages/embed-react(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@tangent/remote-subagent@https://codeload.github.com/TangleML/tangent-shell/tar.gz/eadf39bc9f47fb6c43bd2f434daeaf24e91d149f#path:packages/remote-subagent':
+  '@tangent/remote-subagent@https://codeload.github.com/TangleML/tangent-shell/tar.gz/8f7c2991b9fc9d4439d741178c7ff30c03c85354#path:packages/remote-subagent':
     dependencies:
-      '@tangent/shared': https://codeload.github.com/TangleML/tangent-shell/tar.gz/eadf39bc9f47fb6c43bd2f434daeaf24e91d149f#path:packages/shared
+      '@tangent/shared': https://codeload.github.com/TangleML/tangent-shell/tar.gz/8f7c2991b9fc9d4439d741178c7ff30c03c85354#path:packages/shared
       socket.io-client: 4.8.4
     transitivePeerDependencies:
       - bufferutil
       - supports-color
       - utf-8-validate
 
-  '@tangent/shared@https://codeload.github.com/TangleML/tangent-shell/tar.gz/eadf39bc9f47fb6c43bd2f434daeaf24e91d149f#path:packages/shared':
+  '@tangent/shared@https://codeload.github.com/TangleML/tangent-shell/tar.gz/8f7c2991b9fc9d4439d741178c7ff30c03c85354#path:packages/shared':
     dependencies:
       zod: 4.6.7
 
@@ -11124,6 +11129,8 @@ snapshots:
 
   playwright-core@1.65.1: {}
 
+  playwright-core@1.65.2: {}
+
   playwright@1.65.1:
     dependencies:
       playwright-core: 1.65.1
@@ -11232,7 +11239,7 @@ snapshots:
       oxc-resolver: 11.24.2
       oxlint: 1.81.0
       oxlint-plugin-react-doctor: 0.9.23
-      playwright-core: 1.65.1
+      playwright-core: 1.65.2
       prompts: 2.4.2
       typescript: 5.9.3
       yaml: 2.9.1
@@ -11867,7 +11874,7 @@ snapshots:
 
   tagged-tag@1.0.0: {}
 
-  tailwind-merge@3.7.2: {}
+  tailwind-merge@3.7.3: {}
 
   tailwindcss-animate@1.0.7(tailwindcss@4.3.5):
     dependencies:
