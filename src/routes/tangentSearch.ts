@@ -7,7 +7,7 @@ import {
   parseWorkareaTarget,
 } from "@/services/projects/resourceTarget";
 
-const TANGENT_SESSION_SEARCH_PARAM = "session";
+export const TANGENT_SESSION_SEARCH_PARAM = "session";
 const TANGENT_OPEN_SEARCH_PARAM = "open";
 
 const NEW_SESSION = "new";

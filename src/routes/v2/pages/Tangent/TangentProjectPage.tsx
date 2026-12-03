@@ -1,7 +1,7 @@
 import "@/routes/v2/pages/Tangent/workarea/registerKinds";
 
 import { TangentProvider } from "@tangent/embed-react";
-import { Link, useParams } from "@tanstack/react-router";
+import { Link, useParams, useSearch } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import { BlockStack } from "@/components/ui/layout";
@@ -16,6 +16,7 @@ import { getTangentSocketConfig } from "@/routes/v2/pages/Tangent/services/socke
 import { SharedStoreProvider } from "@/routes/v2/shared/store/SharedStoreContext";
 import { useProject } from "@/services/projects/useProjects";
 
+import { DevUserDialog } from "./components/DevUserDialog";
 import { ProjectHeader } from "./components/ProjectHeader";
 import { TangentProjectWorkspace } from "./components/TangentProjectWorkspace";
 import { TangentUnreachable } from "./components/TangentUnreachable";
@@ -26,6 +27,7 @@ import {
   tangentChannelUrl,
   useTangentRuntime,
 } from "./hooks/useTangentRuntime";
+import { canUseDevCollaborator } from "./services/devCollaborator";
 
 function ProjectGone() {
   return (
@@ -87,11 +89,14 @@ export function TangentProjectPage() {
 
 function TangentProjectPageContent({ projectId }: { projectId: string }) {
   const { resolvedTheme } = useTheme();
+  const search: Record<string, unknown> = useSearch({ strict: false });
   const { error: projectError } = useProject(projectId);
   const { baseUrl, localAddress, isLoading, isError } =
     useTangentBaseUrl(projectId);
   useTrackRecentlyViewedProject(projectId);
-  const channelUrl = tangentChannelUrl(baseUrl);
+  const wantsDevUser =
+    canUseDevCollaborator(baseUrl) && search.devUser === true;
+  const channelUrl = tangentChannelUrl(wantsDevUser ? null : baseUrl);
   const runtime = useTangentRuntime(channelUrl);
   const getToken = useTangentEmbedToken(baseUrl);
   const framed = (content: ReactNode) => (
@@ -129,6 +134,8 @@ function TangentProjectPageContent({ projectId }: { projectId: string }) {
       <TangentUnreachable baseUrl={null} localAddress={localAddress} />,
     );
   }
+
+  if (wantsDevUser) return framed(<DevUserDialog baseUrl={baseUrl} />);
 
   if (runtime === "loading") {
     return framed(<LoadingProject />);

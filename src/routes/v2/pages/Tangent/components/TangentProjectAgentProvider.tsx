@@ -27,6 +27,7 @@ import {
   createWorkareaRemoteTools,
   type RunInspectDeps,
 } from "@/routes/v2/pages/Tangent/services/createWorkareaRemoteTools";
+import { devCollaboratorToken } from "@/routes/v2/pages/Tangent/services/devCollaborator";
 import { createRemoteEnvAgentWorker } from "@/routes/v2/pages/Tangent/services/remoteEnvAgentWorker";
 import {
   createRemoteEnvHost,
@@ -237,7 +238,8 @@ export function TangentProjectAgentProvider({
         queryClient,
         getActiveSessionId: () => store.activeSessionId,
         getBaseUrl: () => baseUrlRef.current ?? undefined,
-        getAuthToken: () => authTokenRef.current,
+        getAuthToken: () =>
+          devCollaboratorToken(baseUrlRef.current) ?? authTokenRef.current,
         getTangent: () => tangentRef.current,
         getPipelineLookups: () => pipelineLookupsRef.current,
         getRunDetails: runInspect.getRunDetails,
@@ -342,7 +344,8 @@ export function TangentProjectAgentProvider({
   );
 
   useEffect(() => {
-    if (!sessionId || !baseUrl) return;
+    // A simulated chat participant cannot host tools backed by the browser account.
+    if (!sessionId || !baseUrl || devCollaboratorToken(baseUrl)) return;
     const activeSessionId = sessionId;
 
     const onError = (message: string) => notifyRef.current(message, "error");

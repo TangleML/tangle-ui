@@ -6,10 +6,12 @@ import { useEffect, useRef } from "react";
 import useToastNotification from "@/hooks/useToastNotification";
 import {
   readTangentSessionParam,
+  tangentSessionSearch,
   withoutTangentMessageSearch,
   withoutTangentSessionSearch,
 } from "@/routes/tangentSearch";
 import { SESSION_RESOURCES } from "@/routes/v2/pages/Tangent/hooks/useProjectSessions";
+import { devCollaboratorToken } from "@/routes/v2/pages/Tangent/services/devCollaborator";
 import {
   CHAT_TAB_VALUE,
   type TangentProjectStore,
@@ -80,7 +82,13 @@ export function useTangentSessionParam(store: TangentProjectStore) {
       () => {
         void navigate({
           to: ".",
-          search: withoutTangentSessionSearch,
+          search: (previous) => {
+            const next = withoutTangentSessionSearch(previous);
+            const selected = store.selectedSessionId;
+            return selected && devCollaboratorToken(store.tangentBaseUrl)
+              ? { ...next, ...tangentSessionSearch(selected) }
+              : next;
+          },
           replace: true,
         });
       },
