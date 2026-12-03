@@ -30,6 +30,10 @@ vi.mock("@/routes/v2/shared/store/SharedStoreContext", () => ({
   }),
 }));
 
+vi.mock("@/routes/v2/pages/Editor/store/EditorSessionContext", () => ({
+  useEditorSession: () => ({ pipelineFile: { activePipelineFile: null } }),
+}));
+
 vi.mock("@/models/componentSpec", () => ({
   serializeComponentSpec: () => ({ name: "Pipeline" }),
 }));

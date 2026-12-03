@@ -41,6 +41,7 @@ import { useSubmitPipeline } from "./useSubmitPipeline";
 
 interface TangleSubmitterProps {
   componentSpec?: ComponentSpec;
+  sourcePipelineId?: string;
   onSubmitComplete?: () => void;
   isComponentTreeValid?: boolean;
   onlyFixableIssues?: boolean;
@@ -48,6 +49,7 @@ interface TangleSubmitterProps {
 
 const TangleSubmitter = ({
   componentSpec,
+  sourcePipelineId,
   onSubmitComplete,
   isComponentTreeValid = true,
   onlyFixableIssues = false,
@@ -175,6 +177,7 @@ const TangleSubmitter = ({
       componentSpec,
       taskArguments,
       projectIds: runProjectIds,
+      sourcePipelineId,
       teamId,
       onSuccess,
       onError,
