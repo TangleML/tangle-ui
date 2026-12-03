@@ -51,6 +51,7 @@ function given(
   vi.mocked(useTangentBaseUrl).mockReturnValue({
     baseUrl,
     localAddress: null,
+    bundleId: "tangle",
     isLoading: false,
     isError: false,
   });
