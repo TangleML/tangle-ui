@@ -195,6 +195,28 @@ describe("remote agent reasoning", () => {
     },
   );
 
+  it("resolves a Tangent routing id back to its catalog model id", () => {
+    const session = makeSession();
+    session.aiConfig = {
+      ...session.aiConfig,
+      model: "gpt-6.1-sol",
+      modelCapabilities: [
+        {
+          id: "gpt-6.1-sol",
+          tangentModelId: "proxy-responses/gpt-6.1-sol",
+          reasoningEfforts: ["low", "high"],
+        },
+      ],
+    };
+    const agent = buildRemoteEditorAgent(session, {
+      tools: [],
+      systemPrompt: "",
+      model: "proxy-responses/gpt-6.1-sol",
+    });
+
+    expect(agent.model).toBe("gpt-6.1-sol");
+  });
+
   it("lets explicit thinking depth override the transmitted preference", () => {
     const session = makeSession();
     session.aiConfig = {

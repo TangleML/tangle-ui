@@ -14,7 +14,11 @@
 import { Agent } from "@openai/agents";
 import type { ThinkingLevel } from "@tangent/shared/contracts.ts";
 
-import { getEffectiveReasoningEffort } from "@/config/aiConfig";
+import {
+  getAiModelOptions,
+  getEffectiveReasoningEffort,
+  resolveAiModelId,
+} from "@/config/aiConfig";
 import type { AiProviderConfig } from "@/types/aiProvider";
 
 import { getAgentModelConfig } from "../config";
@@ -170,7 +174,10 @@ export function buildRemoteEditorAgent(
   session: AgentSession,
   spec: RemoteAgentSpec,
 ): Agent {
-  const model = (spec.model ?? session.aiConfig.model).trim();
+  const model = resolveAiModelId(
+    spec.model ?? session.aiConfig.model,
+    session.aiConfig.modelCapabilities ?? getAiModelOptions(),
+  );
   const modelConfig = getAgentModelConfig({
     ...session.aiConfig,
     model,
