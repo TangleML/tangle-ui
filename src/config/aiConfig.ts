@@ -226,6 +226,15 @@ export function getAiModelLabel(modelId: string): string {
   );
 }
 
+export function resolveAiModelId(
+  modelId: string,
+  models: readonly AiModelOption[] = getAiModelOptions(),
+): string {
+  const id = modelId.trim();
+  if (!id) return id;
+  return models.find((option) => option.tangentModelId === id)?.id ?? id;
+}
+
 export function getAiModelReasoningLevels(
   modelId: string,
   models: readonly AiModelCapabilities[] = getAiModelOptions(),
