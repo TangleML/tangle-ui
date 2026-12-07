@@ -61,10 +61,21 @@ export const hasRunSource = (source?: string | null): boolean =>
   Boolean(source);
 
 /** Human-readable message describing how a run was submitted. */
-export const getRunSourceMessage = (source?: string | null): string =>
-  getRunSourceConfig(source).message;
+export const getRunSourceMessage = (
+  source?: string | null,
+  requestedBy?: string,
+): string => {
+  if (
+    requestedBy &&
+    (source === TANGENT_AGENT_RUN_SOURCE || source === TANGENT_UI_RUN_SOURCE)
+  ) {
+    return `Submitted by ${requestedBy} via Tangent`;
+  }
+  return getRunSourceConfig(source).message;
+};
 
 interface RunSourceIconProps {
+  requestedBy?: string;
   source?: string | null;
   size?: "xs" | "sm" | "md";
   className?: string;
@@ -72,15 +83,17 @@ interface RunSourceIconProps {
 
 export const RunSourceIcon = ({
   source,
+  requestedBy,
   size = "sm",
   className,
 }: RunSourceIconProps) => {
-  const { icon, message } = getRunSourceConfig(source);
+  const { icon } = getRunSourceConfig(source);
+  const message = getRunSourceMessage(source, requestedBy);
 
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className={className}>
+        <span role="img" aria-label={message} className={className}>
           <Icon name={icon} size={size} className="text-muted-foreground" />
         </span>
       </TooltipTrigger>

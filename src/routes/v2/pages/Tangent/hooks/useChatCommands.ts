@@ -43,6 +43,7 @@ import {
 import { useRecordProjectContribution } from "@/services/projects/useProjectContributors";
 import { runExecutionStatsQuery } from "@/services/projects/useProjectRuns";
 import { useTeamForSubmission } from "@/services/teams/useTeamForSubmission";
+import { RUN_REQUESTED_BY_ANNOTATION } from "@/utils/annotationKeys";
 import { buildProjectRunAnnotationKey } from "@/utils/annotations";
 import {
   getExecutionStatusLabel,
@@ -56,7 +57,7 @@ import { PIPELINE_YAML_LOAD_OPTIONS } from "@/utils/yaml";
  * project card does, and `/run` starts pipelines by id. None of them starts
  * the agent; it's sent their results with the next message.
  */
-export function useChatCommands(projectId: string): EmbedCommand[] {
+export function useChatCommands(projectId: string, currentUserId?: string) {
   const store = useTangentProject();
   const handlers = useProjectCardHandlers();
   const storage = usePipelineStorage();
@@ -139,6 +140,7 @@ export function useChatCommands(projectId: string): EmbedCommand[] {
     id: string,
     pipelines: ProjectCardEntry[],
     sessionId: string | undefined,
+    requestedBy: string | undefined,
   ): Promise<RunStart> {
     const pipeline = pipelines.find(({ target }) => targetId(target) === id);
     if (!pipeline) return { id, error: "not one of this project's pipelines" };
@@ -153,13 +155,14 @@ export function useChatCommands(projectId: string): EmbedCommand[] {
         queryClient,
         getRunAnnotations: () => ({
           [buildProjectRunAnnotationKey(projectId)]: "true",
+          ...(requestedBy && { [RUN_REQUESTED_BY_ANNOTATION]: requestedBy }),
         }),
         getRunTeam: () => runTeamRef.current,
       }).submitPipelineRun();
       if (!result.success || !result.runId) {
         return { id, name: pipeline.name, error: result.error };
       }
-      recordContribution(projectId);
+      if (requestedBy) recordContribution(projectId);
       if (sessionId) {
         // Best effort: the run has started whether or not the chat noted it.
         await recordSessionRun(sessionId, result.runId, pipeline.name).catch(
@@ -212,7 +215,7 @@ export function useChatCommands(projectId: string): EmbedCommand[] {
       name: "run",
       description: "Start pipelines by id",
       argumentHint: "<ids>",
-      run: async (args) => {
+      run: async (args: string, authorId?: string) => {
         if (parsePipelineIds(args).length === 0) {
           throw new Error(
             "add pipeline ids separated by commas. /pipelines lists them.",
@@ -220,6 +223,8 @@ export function useChatCommands(projectId: string): EmbedCommand[] {
         }
         // The person may open another chat while these start.
         const sessionId = store.activeSessionId;
+        const requestedBy =
+          authorId === currentUserId ? currentUserId : undefined;
         const { pipelines } = await handlers.listEntries();
         const ids = parsePipelineIds(
           args,
@@ -227,10 +232,10 @@ export function useChatCommands(projectId: string): EmbedCommand[] {
         );
         const starts: RunStart[] = [];
         for (const id of ids) {
-          starts.push(await start(id, pipelines, sessionId));
+          starts.push(await start(id, pipelines, sessionId, requestedBy));
         }
         return runStartsResult(starts);
       },
     },
-  ];
+  ] satisfies EmbedCommand[];
 }

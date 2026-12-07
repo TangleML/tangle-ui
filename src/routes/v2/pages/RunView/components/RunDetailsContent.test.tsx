@@ -130,6 +130,26 @@ afterEach(() => {
 });
 
 describe("<RunDetailsContent/>", () => {
+  it.each<[string, string | undefined, string]>([
+    [
+      "tangent",
+      "matt@example.test",
+      "Submitted by matt@example.test via Tangent",
+    ],
+    ["tangent", undefined, "Submitted by a Tangent agent"],
+  ])(
+    "shows the Run Info byline for a %s run requested by %s",
+    async (source, requester, expected) => {
+      fetchRunAnnotations.mockResolvedValue({
+        source,
+        requested_by: requester,
+      });
+      renderPanel(<RunDetailsContent offersTangentHandoff />);
+      expect(await screen.findByText(expected)).toBeVisible();
+      expect(screen.getByRole("img", { name: expected })).toBeInTheDocument();
+    },
+  );
+
   it("shows run annotations", async () => {
     fetchRunAnnotations.mockResolvedValue({
       experiment: "baseline",

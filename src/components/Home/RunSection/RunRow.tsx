@@ -27,6 +27,7 @@ import { runAnnotationsQueryOptions } from "@/services/runAnnotations";
 import {
   getAnnotationValue,
   getPipelineTagsFromAnnotations,
+  RUN_REQUESTED_BY_ANNOTATION,
   RUN_SOURCE_ANNOTATION,
 } from "@/utils/annotations";
 import { formatDate } from "@/utils/date";
@@ -65,6 +66,10 @@ const RunRow = ({
   const name = run.pipeline_name ?? "Unknown pipeline";
   const tags = getPipelineTagsFromAnnotations(annotations);
   const source = getAnnotationValue(annotations, RUN_SOURCE_ANNOTATION);
+  const requestedBy = getAnnotationValue(
+    annotations,
+    RUN_REQUESTED_BY_ANNOTATION,
+  );
 
   const createdBy = run.created_by ?? "Unknown user";
   const truncatedCreatedBy = truncateMiddle(createdBy);
@@ -185,7 +190,11 @@ const RunRow = ({
       </TableCell>
       <TableCell className="w-0">
         <InlineStack gap="2" blockAlign="center" wrap="nowrap">
-          <RunSourceIcon source={source} className="opacity-50" />
+          <RunSourceIcon
+            source={source}
+            requestedBy={requestedBy}
+            className="opacity-50"
+          />
           <TooltipButton
             tooltip="Share Run"
             onClick={handleShare}

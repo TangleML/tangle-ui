@@ -21,6 +21,7 @@ import {
   getAnnotationValue,
   getPipelineTagsFromSpec,
   PIPELINE_NOTES_ANNOTATION,
+  RUN_REQUESTED_BY_ANNOTATION,
   RUN_SOURCE_ANNOTATION,
   SYSTEM_ANNOTATIONS,
 } from "@/utils/annotations";
@@ -53,6 +54,10 @@ export const RunDetails = () => {
     ...runAnnotationsQueryOptions(runId, backendUrl),
   });
   const runSource = getAnnotationValue(runAnnotations, RUN_SOURCE_ANNOTATION);
+  const requestedBy = getAnnotationValue(
+    runAnnotations,
+    RUN_REQUESTED_BY_ANNOTATION,
+  );
 
   const handleCopyUrl = () => {
     copyToClipboard(window.location.href);
@@ -127,7 +132,9 @@ export const RunDetails = () => {
       {metadata && (
         <KeyValueList
           title="Run Info"
-          titleAction={<RunSourceIcon source={runSource} />}
+          titleAction={
+            <RunSourceIcon source={runSource} requestedBy={requestedBy} />
+          }
           items={[
             { label: "Run Id", value: metadata.id },
             { label: "Execution Id", value: metadata.root_execution_id },
