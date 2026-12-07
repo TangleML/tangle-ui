@@ -52,9 +52,9 @@ export function useProjectInstructions(projectId: string): ProjectInstructions {
   );
 
   const { mutate: createResource, isPending: isCreating } =
-    useCreateProjectResource(projectId);
+    useCreateProjectResource(projectId, { recordContribution: true });
   const { mutate: updateResource, isPending: isUpdating } =
-    useUpdateProjectResource(projectId);
+    useUpdateProjectResource(projectId, { recordContribution: true });
 
   return {
     instructions: (resource && documentBody(resource)) ?? "",

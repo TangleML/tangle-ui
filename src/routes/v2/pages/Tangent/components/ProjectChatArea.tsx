@@ -17,6 +17,8 @@ import { useTangentSessionParam } from "@/routes/v2/pages/Tangent/hooks/useTange
 import { AiProviderSetup } from "@/routes/v2/shared/components/AiChat/components/AiProviderSetup";
 import { TANGENT_AI_SETUP } from "@/routes/v2/shared/components/AiChat/components/aiSetupCopy";
 import { ChatEntityRevealProvider } from "@/routes/v2/shared/components/AiChat/components/ChatEntityRevealContext";
+import { useProjectAuthor } from "@/services/projects/useProjectAuthor";
+import { useRecordProjectContribution } from "@/services/projects/useProjectContributors";
 import { getErrorMessage } from "@/utils/string";
 
 export const ProjectChatArea = observer(function ProjectChatArea() {
@@ -24,6 +26,8 @@ export const ProjectChatArea = observer(function ProjectChatArea() {
   const notify = useToastNotification();
   const { isConfigured } = useAiProviderSettings();
   const references = useChatReferences(store.projectId);
+  const { createdBy } = useProjectAuthor();
+  const recordContribution = useRecordProjectContribution();
   const commands = useChatCommands(store.projectId);
   const refreshSessionResources = useRefreshSessionResources();
   const activeSessionId = store.activeSessionId;
@@ -91,6 +95,9 @@ export const ProjectChatArea = observer(function ProjectChatArea() {
           }
         }}
         onSendPrompt={(content) => store.recordSessionPrompt(content)}
+        onPromptAuthor={(authorId) => {
+          if (authorId === createdBy) recordContribution(store.projectId);
+        }}
         onError={(message) => notify(message, "error")}
         onResourcesChange={() => refreshSessionResources(activeSessionId)}
         headerAction={<ProjectSettingsButton />}

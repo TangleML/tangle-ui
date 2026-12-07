@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -135,7 +135,10 @@ function mockPagedDirectory() {
   const projects = [project, otherProject, ...archivedProjects];
   vi.mocked(listProjects).mockImplementation(async (params = {}) => {
     const matching = projects.filter(
-      ({ createdBy, workspaceId }) =>
+      ({ id, createdBy, workspaceId }) =>
+        (!params.myProjectsFor ||
+          id === project.id ||
+          id === otherProject.id) &&
         (!params.createdBy || createdBy === params.createdBy) &&
         (!params.workspaceId || workspaceId === params.workspaceId),
     );
@@ -334,29 +337,34 @@ describe("ProjectsSection", () => {
     expect(screen.getByText("Page 1")).toBeVisible();
   });
 
-  it("uses the current user's ID for Me and returns everyone's projects when cleared", async () => {
+  it("shows projects I created or contributed to with Me and clears back to the directory", async () => {
     mockPagedDirectory();
     const user = userEvent.setup();
     renderSection();
     const table = within(screen.getByRole("table", { name: "All projects" }));
     await table.findByRole("link", { name: "Forecasting" });
+    expect(screen.queryByRole("button", { name: "My projects" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await table.findByRole("link", { name: "Archived project 11" });
 
     await user.click(screen.getByRole("button", { name: "Me" }));
-    await screen.findByRole("button", { name: "Clear user filter" });
-    await waitFor(() => {
-      expect(listProjects).toHaveBeenLastCalledWith(
-        expect.objectContaining({ createdBy: project.createdBy }),
-        backendUrl,
-      );
-      expect(table.queryByRole("link", { name: "Forecasting" })).toBeNull();
-    });
-    expect(
-      await table.findByRole("link", { name: "Churn model" }),
-    ).toBeVisible();
+    await table.findByRole("link", { name: "Churn model" });
+    expect(table.getByRole("link", { name: "Forecasting" })).toBeVisible();
+    expect(table.getAllByRole("link")).toHaveLength(2);
+    expect(listProjects).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        myProjectsFor: project.createdBy,
+        createdBy: undefined,
+        pageToken: undefined,
+      }),
+      backendUrl,
+    );
+
     await user.click(screen.getByRole("button", { name: "Clear user filter" }));
     expect(
-      await table.findByRole("link", { name: "Forecasting" }),
+      await table.findByRole("link", { name: "Archived project 1" }),
     ).toBeVisible();
+    expect(screen.getByText("Page 1")).toBeVisible();
   });
 
   it("keeps cached directory results out of Me when the current user is unknown", async () => {

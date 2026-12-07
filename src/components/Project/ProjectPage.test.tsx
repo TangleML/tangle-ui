@@ -34,6 +34,10 @@ vi.mock("@/services/projects/useProjects", () => ({
   useUpdateProjectMetadata: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
+vi.mock("@/services/projects/useProjectContributors", () => ({
+  useProjectContributors: () => ({ data: ["alice@example.com"] }),
+}));
+
 vi.mock("@/services/projects/useProjectResources", () => ({
   useProjectResources: () => ({
     data: { items: [], nextPageToken: null, totalCount: 0 },

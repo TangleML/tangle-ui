@@ -32,7 +32,9 @@ interface DocumentEditorProps {
 export function DocumentEditor({ projectId, resource }: DocumentEditorProps) {
   const saved = documentBody(resource) ?? "";
   const [edit, setEdit] = useState<Edit | null>(null);
-  const update = useUpdateProjectResource(projectId);
+  const update = useUpdateProjectResource(projectId, {
+    recordContribution: true,
+  });
   const { track } = useAnalytics();
 
   if (edit !== null && edit.draft === saved && !update.isPending) {

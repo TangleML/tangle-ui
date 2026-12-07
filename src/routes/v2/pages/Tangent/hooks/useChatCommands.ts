@@ -40,6 +40,7 @@ import {
   parseWorkareaTarget,
   runTarget,
 } from "@/services/projects/resourceTarget";
+import { useRecordProjectContribution } from "@/services/projects/useProjectContributors";
 import { runExecutionStatsQuery } from "@/services/projects/useProjectRuns";
 import { useTeamForSubmission } from "@/services/teams/useTeamForSubmission";
 import { buildProjectRunAnnotationKey } from "@/utils/annotations";
@@ -61,6 +62,7 @@ export function useChatCommands(projectId: string): EmbedCommand[] {
   const storage = usePipelineStorage();
   const { getBackendUrl, getAuthToken, queryClient } = useLazyBridgeAuth();
   const { baseUrl } = useTangentBaseUrl(projectId);
+  const recordContribution = useRecordProjectContribution();
   const recordSessionRun = useRecordSessionRun();
   const runTeam = useTeamForSubmission([projectId]);
   const runTeamRef = useRef(runTeam);
@@ -157,6 +159,7 @@ export function useChatCommands(projectId: string): EmbedCommand[] {
       if (!result.success || !result.runId) {
         return { id, name: pipeline.name, error: result.error };
       }
+      recordContribution(projectId);
       if (sessionId) {
         // Best effort: the run has started whether or not the chat noted it.
         await recordSessionRun(sessionId, result.runId, pipeline.name).catch(
