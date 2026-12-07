@@ -1,6 +1,9 @@
 import { createNewPipeline } from "@/routes/v2/pages/Editor/components/EditorMenuBar/components/fileMenu.actions";
 import { availablePipelineName } from "@/services/localPipelines/localPipelinesService";
-import { getPipelineCreationBackendUrl } from "@/services/pipelineStorage/pipelineCreation";
+import {
+  createPipelineFromContent,
+  getPipelineCreationBackendUrl,
+} from "@/services/pipelineStorage/pipelineCreation";
 import type { PipelineFile } from "@/services/pipelineStorage/PipelineFile";
 import type { PipelineStorageService } from "@/services/pipelineStorage/PipelineStorageService";
 import { isGraphImplementation } from "@/utils/componentSpec";
@@ -39,6 +42,12 @@ async function attachOrCleanup(
   try {
     await attach(pipelineFileResourceInput(file));
   } catch (error) {
+    if (file.remote) {
+      throw new Error(
+        `Pipeline ${file.id} was saved, but its project attachment could not be confirmed. Check the project before importing again.`,
+        { cause: error },
+      );
+    }
     await file
       .deleteFile()
       .catch((cleanupError: unknown) =>
@@ -90,14 +99,18 @@ export async function importAndAttachPipeline({
     );
   }
 
-  const storageKey = await availablePipelineName(
-    name ?? componentSpec.name ?? "Imported Pipeline",
-  );
+  const backendUrl = await getPipelineCreationBackendUrl();
+  const requestedName = name ?? componentSpec.name ?? "Imported Pipeline";
+  const storageKey = backendUrl
+    ? requestedName
+    : await availablePipelineName(requestedName);
   componentSpec.name = storageKey;
 
-  const file = await storage.rootFolder.addFile(
+  const file = await createPipelineFromContent(
+    storage,
     storageKey,
     componentSpecToYaml(componentSpec),
+    { backendUrl },
   );
 
   return attachOrCleanup(file, attach);

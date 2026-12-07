@@ -8,7 +8,10 @@ import { LibraryDB } from "@/providers/ComponentLibraryProvider/libraries/storag
 import { TourPipelineStorageService } from "@/providers/TourProvider/tourPipelineStorage/TourPipelineStorageService";
 import type { SavedPipelineDocument } from "@/services/pipelineSpecService";
 import { migrateLocalPipelineOnOpen } from "@/services/pipelineStorage/migrateLocalPipelineOnOpen";
-import { createAndAttachPipeline } from "@/services/projects/createAndAttachPipeline";
+import {
+  createAndAttachPipeline,
+  importAndAttachPipeline,
+} from "@/services/projects/createAndAttachPipeline";
 import { pipelineFileTarget } from "@/services/projects/pipelineResource";
 import {
   createProjectResource,
@@ -750,6 +753,33 @@ describe("remote drafts and project attachment", () => {
       expect(registry.addEntry).not.toHaveBeenCalled();
     },
   );
+
+  it("attaches an imported graph using the saved backend pipeline ID", async () => {
+    const attach = vi.fn().mockResolvedValue(undefined);
+    const localWrite = vi.spyOn(storage.rootFolder, "addFile");
+    const file = await importAndAttachPipeline({
+      storage,
+      yaml: content,
+      attach,
+    });
+    expect(attach).toHaveBeenCalledWith({
+      entity: "pipeline",
+      entityId: ref.pipelineId,
+      name: editedSpec.name,
+    });
+    expect(pipelineFileTarget(file).identity).toBe(`remote/${ref.pipelineId}`);
+    expect(localWrite).not.toHaveBeenCalled();
+  });
+
+  it("keeps the saved import when project attachment cannot be confirmed", async () => {
+    const remove = vi.spyOn(PipelineFile.prototype, "deleteFile");
+    const attach = vi.fn().mockRejectedValue(new Error("Response lost"));
+    await expect(
+      importAndAttachPipeline({ storage, yaml: content, attach }),
+    ).rejects.toThrow(`Pipeline ${ref.pipelineId} was saved`);
+    expect(client.put).toHaveBeenCalledOnce();
+    expect(remove).not.toHaveBeenCalled();
+  });
 
   it("rolls back a local pipeline when attachment is refused", async () => {
     vi.stubEnv("VITE_REMOTE_PIPELINES", "false");
