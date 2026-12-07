@@ -1,6 +1,15 @@
 import type { AnchorProtocolProps } from "@tangent/embed-react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { APP_ROUTES } from "@/routes/appRoutes";
 
 import { tangentAnchorProtocols } from "./tangentAnchorProtocols";
 
@@ -11,6 +20,7 @@ vi.mock("@/routes/v2/pages/Tangent/context/TangentProjectContext", () => ({
   useTangentProject: () => ({
     openWorkareaTarget,
     activeSessionId: "session-1",
+    projectId: "project-1",
   }),
 }));
 
@@ -35,6 +45,69 @@ function anchorProps(
     ...overrides,
   };
 }
+
+describe("message sources", () => {
+  const Message = tangentAnchorProtocols.message;
+
+  it("opens the original message without losing an unsaved project draft", async ({
+    onTestFinished,
+  }) => {
+    const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    onTestFinished(() => scroll.mockRestore());
+    const root = createRootRoute();
+    const project = createRoute({
+      getParentRoute: () => root,
+      path: APP_ROUTES.TANGENT_PROJECT,
+      component: () => (
+        <>
+          <textarea aria-label="Project draft" />
+          <Message
+            {...anchorProps({
+              path: "old-session/original%20message",
+              label: "Earlier decision",
+            })}
+          />
+        </>
+      ),
+    });
+    const router = createRouter({
+      routeTree: root.addChildren([project]),
+      history: createMemoryHistory({
+        initialEntries: ["/tangent/project-1?session=current"],
+      }),
+    });
+    await router.load();
+    render(<RouterProvider router={router} />);
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "Unsaved edit" },
+    });
+
+    const link = screen.getByRole("link", { name: "Earlier decision" });
+    const url = new URL(link.getAttribute("href")!, window.location.href);
+    expect(url.pathname).toBe("/tangent/project-1");
+    expect(url.searchParams.get("session")).toBe("old-session");
+    expect(url.searchParams.get("message")).toBe("original message");
+
+    fireEvent.click(link);
+    await waitFor(() =>
+      expect(router.state.location.search).toMatchObject({
+        session: "old-session",
+        message: "original message",
+      }),
+    );
+    expect(screen.getByRole("textbox")).toHaveValue("Unsaved edit");
+  });
+
+  it("leaves an incomplete source as text", () => {
+    render(
+      <Message
+        {...anchorProps({ path: "old-session", label: "Earlier decision" })}
+      />,
+    );
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByText("Earlier decision")).toBeInTheDocument();
+  });
+});
 
 describe("tangentAnchorProtocols run anchor", () => {
   beforeEach(() => {
