@@ -142,7 +142,7 @@ export function TangentProjectProvider({
     store.setBundleId(bundleId);
   }, [store, bundleId]);
 
-  const authToken = useRemoteEnvAuthToken();
+  const authToken = useRemoteEnvAuthToken(baseUrl);
   useBackfillSessionTags({
     projectId,
     baseUrl,
