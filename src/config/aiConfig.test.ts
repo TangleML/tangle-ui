@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { AiModelCapabilities } from "@/types/aiProvider";
+import type { AiModelCapabilities, AiModelOption } from "@/types/aiProvider";
 
 import {
   getAiModelLabel,
@@ -8,6 +8,7 @@ import {
   getAiModelReasoningLevels,
   getDefaultAiModelId,
   getEffectiveReasoningEffort,
+  resolveAiModelId,
   supportsAiEmbeddings,
 } from "./aiConfig";
 
@@ -119,6 +120,21 @@ describe("aiConfig", () => {
       getEffectiveReasoningEffort("gpt-6.1-sol", "max", models),
     ).toBeUndefined();
     expect(getEffectiveReasoningEffort(" ", "max", models)).toBeUndefined();
+  });
+
+  it("maps a Tangent routing id back to its catalog model id", () => {
+    const models: AiModelOption[] = [
+      { id: "gpt-6.1-sol", tangentModelId: "proxy-responses/gpt-6.1-sol" },
+    ];
+    expect(resolveAiModelId("proxy-responses/gpt-6.1-sol", models)).toBe(
+      "gpt-6.1-sol",
+    );
+    expect(resolveAiModelId(" proxy-responses/gpt-6.1-sol ", models)).toBe(
+      "gpt-6.1-sol",
+    );
+    expect(resolveAiModelId("gpt-6.1-sol", models)).toBe("gpt-6.1-sol");
+    expect(resolveAiModelId("unknown/model", models)).toBe("unknown/model");
+    expect(resolveAiModelId("  ", models)).toBe("");
   });
 
   it("intersects consumer and model capabilities before choosing the nearest level", () => {
