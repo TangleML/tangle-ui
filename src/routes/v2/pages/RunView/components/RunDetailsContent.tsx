@@ -44,6 +44,7 @@ import {
   isSystemRunAnnotation,
   PIPELINE_NOTES_ANNOTATION,
   PIPELINE_TAGS_ANNOTATION,
+  RUN_REQUESTED_BY_ANNOTATION,
   RUN_SOURCE_ANNOTATION,
   SYSTEM_ANNOTATIONS,
 } from "@/utils/annotations";
@@ -297,6 +298,10 @@ function RunInfoSection({ metadata }: { metadata: PipelineRunResponse }) {
   const { data: runAnnotations } = useRunAnnotations(metadata.id);
 
   const runSource = getAnnotationValue(runAnnotations, RUN_SOURCE_ANNOTATION);
+  const requestedBy = getAnnotationValue(
+    runAnnotations,
+    RUN_REQUESTED_BY_ANNOTATION,
+  );
   const hasKnownSource = hasRunSource(runSource);
 
   return (
@@ -317,9 +322,13 @@ function RunInfoSection({ metadata }: { metadata: PipelineRunResponse }) {
 
       {hasKnownSource && (
         <InlineStack gap="1" blockAlign="center" wrap="nowrap">
-          <RunSourceIcon source={runSource} size="xs" />
+          <RunSourceIcon
+            source={runSource}
+            requestedBy={requestedBy}
+            size="xs"
+          />
           <Text size="xs" tone="subdued">
-            {getRunSourceMessage(runSource)}
+            {getRunSourceMessage(runSource, requestedBy)}
           </Text>
         </InlineStack>
       )}
