@@ -2,6 +2,7 @@ import type { EmbedCommand } from "@tangent/embed-react";
 import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import * as devCollaborator from "@/routes/v2/pages/Tangent/services/devCollaborator";
 import type { BridgeDeps } from "@/routes/v2/shared/components/AiChat/toolBridge/utils";
 
 import { useChatCommands } from "./useChatCommands";
@@ -83,6 +84,18 @@ describe("useChatCommands", () => {
         "name: Train\nimplementation:\n  graph:\n    tasks: {}\n",
     });
     fakes.recordSessionRun.mockResolvedValue(undefined);
+  });
+
+  it("keeps host-account commands out of the test collaborator's chat", () => {
+    const guest = vi
+      .spyOn(devCollaborator, "devCollaboratorToken")
+      .mockReturnValue("guest");
+    try {
+      const { result } = renderHook(() => useChatCommands("project-1"));
+      expect(result.current).toEqual([]);
+    } finally {
+      guest.mockRestore();
+    }
   });
 
   it("lists the project's pipelines with the ids /run takes", async () => {

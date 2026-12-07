@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { action, observable } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import * as devCollaborator from "@/routes/v2/pages/Tangent/services/devCollaborator";
 import {
   CHAT_TAB_VALUE,
   TangentProjectStore,
@@ -73,6 +74,28 @@ describe("useTangentSessionParam", () => {
     expect(rewrite({ session: "sess-a", other: "kept" })).toEqual({
       other: "kept",
     });
+  });
+
+  it("keeps the selected chat in a test tab’s URL when the person changes chats", () => {
+    const guest = vi
+      .spyOn(devCollaborator, "devCollaboratorToken")
+      .mockReturnValue("guest");
+    try {
+      search = { session: "sess-a" };
+      const store = makeStore();
+      renderHook(() => useTangentSessionParam(store));
+      store.selectSession("sess-b");
+      const { search: rewrite, replace } = navigate.mock.calls[0][0];
+      expect(replace).toBe(true);
+      expect(
+        rewrite({ session: "sess-a", message: "old", other: "kept" }),
+      ).toEqual({
+        session: "sess-b",
+        other: "kept",
+      });
+    } finally {
+      guest.mockRestore();
+    }
   });
 
   it("opens a second shared link in the same mounted project", () => {

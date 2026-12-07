@@ -26,6 +26,7 @@ import {
   targetId,
 } from "@/routes/v2/pages/Tangent/services/chatCommandResults";
 import type { ProjectCardEntry } from "@/routes/v2/pages/Tangent/services/createProjectCardHandlers";
+import { devCollaboratorToken } from "@/routes/v2/pages/Tangent/services/devCollaborator";
 import {
   type SessionFileRecord,
   sessionFileUrl,
@@ -68,6 +69,8 @@ export function useChatCommands(projectId: string): EmbedCommand[] {
   useEffect(() => {
     runTeamRef.current = runTeam;
   }, [runTeam]);
+
+  if (devCollaboratorToken(baseUrl)) return [];
 
   // Called before a command waits on anything: the person may open another
   // chat while it runs, and the result still goes to the one it ran in.

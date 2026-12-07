@@ -25,6 +25,7 @@ import { useTangentProject } from "@/routes/v2/pages/Tangent/context/TangentProj
 import { useRemoteEnvAuthToken } from "@/routes/v2/pages/Tangent/hooks/useRemoteEnvAuthToken";
 import { useTangentBaseUrl } from "@/routes/v2/pages/Tangent/hooks/useTangentBaseUrl";
 import { connectRemoteEnvWithRefresh } from "@/routes/v2/pages/Tangent/services/connectRemoteEnvWithRefresh";
+import { devCollaboratorToken } from "@/routes/v2/pages/Tangent/services/devCollaborator";
 import { createRemoteEnvAgentWorker } from "@/routes/v2/pages/Tangent/services/remoteEnvAgentWorker";
 import {
   createRemoteEnvHost,
@@ -122,7 +123,7 @@ export function TangentRemoteEnvProvider({
   }, [projectId, sessionId]);
 
   useEffect(() => {
-    if (!baseUrl) return;
+    if (!baseUrl || devCollaboratorToken(baseUrl)) return;
 
     const onError = (message: string) => notifyRef.current(message, "error");
 

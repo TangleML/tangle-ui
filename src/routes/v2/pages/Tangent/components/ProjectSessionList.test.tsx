@@ -37,6 +37,7 @@ const track = vi.fn();
 vi.mock("@/routes/v2/pages/Tangent/context/TangentProjectContext", () => ({
   useTangentProject: () => ({
     projectId: "project-1",
+    tangentBaseUrl: "http://localhost:5173",
     activeSessionId: "session-1",
     isStartingSession: false,
     selectSession,
@@ -147,6 +148,29 @@ describe("ProjectSessionList", () => {
 
     expect(screen.getByText("Session 1")).toBeInTheDocument();
     expect(screen.getByText("Feature exploration")).toBeInTheDocument();
+  });
+
+  it("opens the selected local chat as a test collaborator", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    try {
+      const { unmount } = renderSessions();
+      const buttons = screen.getAllByRole("button", {
+        name: "Open as test collaborator",
+      });
+      await userEvent.click(buttons[1]);
+      expect(open).toHaveBeenCalledWith(
+        expect.stringContaining("session=session-2&devUser=true"),
+        "_blank",
+        "noopener",
+      );
+      unmount();
+      renderSessions("another-project");
+      expect(
+        screen.queryByRole("button", { name: "Open as test collaborator" }),
+      ).toBeNull();
+    } finally {
+      open.mockRestore();
+    }
   });
 
   it("renames a session to what was typed", async () => {
