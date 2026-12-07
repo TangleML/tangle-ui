@@ -124,7 +124,10 @@ export function TangentChatPane({
 }
 
 interface MessageLinkChatElement extends HTMLElement {
-  getMessageLink?: (messageId: string) => string | undefined;
+  getMessageLink?: (
+    messageId: string,
+    target?: { sessionId?: string; agentId?: string },
+  ) => string | undefined;
   targetMessageId?: string;
   targetAgentId?: string;
 }
@@ -149,8 +152,11 @@ function ChatPanel({
       panel.current?.querySelector<MessageLinkChatElement>("tangent-chat");
     if (!chat) return;
     chat.getMessageLink = projectId
-      ? (messageId) =>
-          getProjectUrl(projectId, sessionId, { messageId, agentId })
+      ? (messageId, target) =>
+          getProjectUrl(projectId, target?.sessionId ?? sessionId, {
+            messageId,
+            agentId: target ? target.agentId : agentId,
+          })
       : undefined;
     chat.targetAgentId = targetAgentId;
     chat.targetMessageId = targetMessageId;
