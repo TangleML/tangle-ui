@@ -13,6 +13,7 @@
     "src/components/ui/**",
     "src/config/preSubmitHooks.ts",
     "src/components/shared/BetaFeatureWrapper/BetaFeatureWrapper.tsx",
+    "src/vendor/**",
     "vscode-extension/**"
   ],
   "ignoreDependencies": [

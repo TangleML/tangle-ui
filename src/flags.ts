@@ -67,6 +67,15 @@ export const ExistingFlags: ConfigFlags = {
     dependsOn: "projects",
   },
 
+  ["agentic-workflows"]: {
+    name: "Agentic Workflows",
+    description:
+      "Add Tangle Studio agentic-workflow surfaces (pipelines, runs, reactors) to Tangent when the workspace enables them.",
+    default: true,
+    category: "beta",
+    dependsOn: "tangent-shell",
+  },
+
   ["component-search-v2"]: {
     name: "Component Search",
     description:
