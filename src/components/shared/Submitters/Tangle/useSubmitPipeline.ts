@@ -9,6 +9,7 @@ import { invalidateProjectRunQueries } from "@/services/projects/useProjectRuns"
 import type { PipelineRun } from "@/types/pipelineRun";
 import type { ArgumentType, ComponentSpec } from "@/utils/componentSpec";
 import { projectRunAnnotations } from "@/utils/projectRunAnnotation";
+import { editorPipelineRunAnnotations } from "@/utils/remotePipelineRunAnnotations";
 import { submitPipelineRun } from "@/utils/submitPipeline";
 
 import { isAuthorizationRequired } from "../../Authentication/helpers";
@@ -18,6 +19,7 @@ interface SubmitPipelineVariables {
   componentSpec: ComponentSpec;
   taskArguments?: Record<string, ArgumentType>;
   projectIds?: readonly string[];
+  sourcePipelineId?: string;
   teamId?: string;
   onSuccess: (data: PipelineRun) => void;
   onError: (error: Error | string) => void;
@@ -43,6 +45,7 @@ export function useSubmitPipeline() {
       componentSpec,
       taskArguments,
       projectIds,
+      sourcePipelineId,
       teamId,
       onSuccess,
       onError,
@@ -60,7 +63,10 @@ export function useSubmitPipeline() {
           authorizationToken: authorizationToken.current,
           teamId,
           taskArguments,
-          runAnnotations: annotationsFor(projectIds),
+          runAnnotations: {
+            ...annotationsFor(projectIds),
+            ...editorPipelineRunAnnotations(sourcePipelineId),
+          },
           onSuccess: (data) => {
             resolve(data);
             onSuccess(data);

@@ -319,7 +319,11 @@ function PipelinePreview({
         filename={resource.name ?? UNTITLED}
       />
       <InlineStack gap="3" blockAlign="center" className="w-full">
-        <RunPipelineButton projectId={projectId} spec={pipeline.spec} />
+        <RunPipelineButton
+          projectId={projectId}
+          spec={pipeline.spec}
+          sourcePipelineId={pipelineId}
+        />
         <Button variant="outline" size="sm" asChild>
           <Link
             to={getDefaultRemoteEditorPath(pipelineId)}

@@ -274,6 +274,19 @@ describe("TangleSubmitter", () => {
     );
   });
 
+  it("submits with the remote pipeline it was opened from", async () => {
+    render(
+      <TangleSubmitter componentSpec={spec} sourcePipelineId="pipeline-123" />,
+    );
+    const user = userEvent.setup();
+
+    await user.click(submitButton());
+
+    expect(submit).toHaveBeenCalledWith(
+      expect.objectContaining({ sourcePipelineId: "pipeline-123" }),
+    );
+  });
+
   it("waits for the page's team before submitting", () => {
     withTeams({ status: "resolving" });
     render(<TangleSubmitter componentSpec={spec} />);

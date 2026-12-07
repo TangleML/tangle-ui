@@ -19,12 +19,14 @@ import { pipelineValidity } from "./pipelineValidity";
 interface RunPipelineButtonProps {
   projectId: string;
   spec: ComponentSpec;
+  sourcePipelineId?: string;
   heldInThisBrowser?: boolean;
 }
 
 export function RunPipelineButton({
   projectId,
   spec,
+  sourcePipelineId,
   heldInThisBrowser = false,
 }: RunPipelineButtonProps) {
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -64,6 +66,7 @@ export function RunPipelineButton({
       componentSpec: spec,
       taskArguments,
       projectIds: [projectId],
+      sourcePipelineId,
       teamId,
       onSuccess: (run: PipelineRun) => {
         saveAnnotations({ runId: run.id.toString(), notes, teamId });
