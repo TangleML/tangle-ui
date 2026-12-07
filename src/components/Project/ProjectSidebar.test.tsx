@@ -7,6 +7,10 @@ import { formatDate } from "@/utils/date";
 
 import { ProjectSidebar } from "./ProjectSidebar";
 
+vi.mock("@/services/projects/useProjectContributors", () => ({
+  useProjectContributors: () => ({ data: ["teammate@example.com"] }),
+}));
+
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-router")>()),
   useNavigate: () => vi.fn(),
@@ -90,6 +94,9 @@ describe("ProjectSidebar", () => {
   it("says who made the project and when", () => {
     renderSidebar();
 
+    expect(
+      screen.getByRole("list", { name: "Contributors" }),
+    ).toHaveTextContent("teammate@example.com");
     expect(screen.getByText("alice@example.com")).toBeInTheDocument();
     expect(screen.getByText(formatDate(project.createdAt))).toBeInTheDocument();
   });

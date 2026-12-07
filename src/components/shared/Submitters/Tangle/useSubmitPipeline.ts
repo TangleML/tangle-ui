@@ -5,10 +5,14 @@ import { useAwaitAuthorization } from "@/components/shared/Authentication/useAwa
 import { useBackend } from "@/providers/BackendProvider";
 import { ONBOARDING_MY_RUN_COUNT_KEY } from "@/providers/OnboardingProvider/onboardingQueryKeys";
 import { useRunSubmissionAnnotations } from "@/providers/RunSubmissionScopeProvider";
+import { useRecordProjectContribution } from "@/services/projects/useProjectContributors";
 import { invalidateProjectRunQueries } from "@/services/projects/useProjectRuns";
 import type { PipelineRun } from "@/types/pipelineRun";
 import type { ArgumentType, ComponentSpec } from "@/utils/componentSpec";
-import { projectRunAnnotations } from "@/utils/projectRunAnnotation";
+import {
+  projectIdsFromAnnotations,
+  projectRunAnnotations,
+} from "@/utils/projectRunAnnotation";
 import { submitPipelineRun } from "@/utils/submitPipeline";
 
 import { isAuthorizationRequired } from "../../Authentication/helpers";
@@ -29,6 +33,7 @@ export function useSubmitPipeline() {
   const { getToken } = useAuthLocalStorage();
 
   const { backendUrl } = useBackend();
+  const recordContribution = useRecordProjectContribution();
   const scopeAnnotations = useRunSubmissionAnnotations();
 
   const authorizationToken = useRef<string | undefined>(getToken());
@@ -55,13 +60,16 @@ export function useSubmitPipeline() {
         }
       }
 
+      const annotations = annotationsFor(projectIds);
       return new Promise<PipelineRun>((resolve, reject) => {
         submitPipelineRun(componentSpec, backendUrl, {
           authorizationToken: authorizationToken.current,
           teamId,
           taskArguments,
-          runAnnotations: annotationsFor(projectIds),
+          runAnnotations: annotations,
           onSuccess: (data) => {
+            for (const id of projectIdsFromAnnotations(annotations))
+              recordContribution(id);
             resolve(data);
             onSuccess(data);
           },

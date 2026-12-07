@@ -10,6 +10,7 @@ import { formatDate, formatRelativeTime } from "@/utils/date";
 import { ColumnHeadingRow } from "./ColumnHeadingRow";
 import { ProjectAbout } from "./ProjectAbout";
 import { ProjectActions } from "./ProjectActions";
+import { ProjectContributors } from "./ProjectContributors";
 
 const HEADING_ID = "project-sidebar-heading";
 
@@ -60,6 +61,8 @@ export function ProjectSidebar({ project }: ProjectSidebarProps) {
           </BlockStack>
 
           <Separator />
+
+          <ProjectContributors projectId={project.id} />
 
           <ProjectActions project={project} />
         </BlockStack>

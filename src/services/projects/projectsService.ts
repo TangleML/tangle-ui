@@ -1,3 +1,4 @@
+import { client } from "@/api/client.gen";
 import {
   createProjectApiProjectsPost,
   deleteProjectApiProjectsProjectIdDelete,
@@ -5,6 +6,7 @@ import {
   listProjectsApiProjectsGet,
   updateProjectApiProjectsProjectIdPatch,
 } from "@/api/sdk.gen";
+import type { ListProjectsApiProjectsGetResponses } from "@/api/types.gen";
 import { describeErrorBody } from "@/services/requestFailureMessage";
 
 import {
@@ -26,7 +28,7 @@ export async function listProjects(
   params: ListProjectsParams = {},
   backendUrl?: string,
 ): Promise<ProjectPage> {
-  const result = await listProjectsApiProjectsGet({
+  const options = {
     ...(backendUrl && { baseUrl: backendUrl }),
     query: {
       workspace_id: params.workspaceId,
@@ -34,7 +36,23 @@ export async function listProjects(
       page_token: params.pageToken,
       page_size: params.pageSize,
     },
-  });
+  };
+  let result = params.myProjectsFor
+    ? await client.get<ListProjectsApiProjectsGetResponses>({
+        ...options,
+        url: "/api/users/me/projects",
+      })
+    : await listProjectsApiProjectsGet(options);
+  if (params.myProjectsFor && [404, 405].includes(result.response.status)) {
+    // Older servers can only look up projects by their creator.
+    if (params.createdBy && params.createdBy !== params.myProjectsFor) {
+      return { items: [], nextPageToken: null, totalCount: 0 };
+    }
+    result = await listProjectsApiProjectsGet({
+      ...options,
+      query: { ...options.query, created_by: params.myProjectsFor },
+    });
+  }
   if (!result.data) {
     const { status } = result.response;
     throw status === NOT_FOUND

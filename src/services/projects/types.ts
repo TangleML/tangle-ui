@@ -39,6 +39,7 @@ export interface ProjectPage {
 export interface ListProjectsParams {
   workspaceId?: string;
   createdBy?: string;
+  myProjectsFor?: string;
   pageToken?: string;
   pageSize?: number;
 }

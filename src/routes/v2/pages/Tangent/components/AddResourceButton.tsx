@@ -93,8 +93,10 @@ export function AddResourceButton({
 }: AddResourceButtonProps) {
   const { open } = useDialog();
   const notify = useToastNotification();
-  const { mutate: createResource, isPending } =
-    useCreateProjectResource(projectId);
+  const { mutate: createResource, isPending } = useCreateProjectResource(
+    projectId,
+    { recordContribution: true },
+  );
 
   async function openResourceDialog(config: DialogConfig<CreateResourceInput>) {
     const result = await open<CreateResourceInput>({
