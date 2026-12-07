@@ -26,7 +26,7 @@ vi.mock("@/services/projects/useWorkspaces", () => ({
 }));
 
 vi.mock("@/components/Home/ProjectsSection/ProjectsSection", () => ({
-  ProjectsSection: () => null,
+  ProjectsSection: () => <div data-testid="project-lists" />,
 }));
 
 vi.mock("@/components/Home/ProjectsSection/StartSessionPrompt", () => ({
@@ -65,16 +65,14 @@ describe("DashboardProjectsView", () => {
       expect(
         screen.getByRole("heading", { level: 1, name: "Tangent" }),
       ).toBeInTheDocument();
-      expect(
-        screen.getByRole("heading", { level: 2, name: "Projects" }),
-      ).toBeInTheDocument();
+      expect(screen.getByTestId("project-lists")).toBeInTheDocument();
     });
 
     it("puts starting a session ahead of the list", () => {
       render(<DashboardProjectsView />);
 
       const prompt = screen.getByLabelText("Start a new session");
-      const projects = screen.getByRole("heading", { name: "Projects" });
+      const projects = screen.getByTestId("project-lists");
 
       expect(
         prompt.compareDocumentPosition(projects) &
@@ -94,9 +92,7 @@ describe("DashboardProjectsView", () => {
       render(<DashboardProjectsView />);
 
       expect(screen.queryByLabelText("Start a new session")).toBeNull();
-      expect(
-        screen.getByRole("heading", { level: 2, name: "Projects" }),
-      ).toBeInTheDocument();
+      expect(screen.getByTestId("project-lists")).toBeInTheDocument();
     });
 
     it("keeps the prompt when the workspaces fail for another reason", () => {
