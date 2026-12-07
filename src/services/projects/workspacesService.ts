@@ -11,8 +11,12 @@ import {
 import { mapWorkspace } from "./mappers";
 import type { Workspace } from "./types";
 
-export async function listWorkspaces(): Promise<Workspace[]> {
-  const result = await listWorkspacesApiWorkspacesGet();
+export async function listWorkspaces(
+  backendUrl?: string,
+): Promise<Workspace[]> {
+  const result = await listWorkspacesApiWorkspacesGet(
+    backendUrl ? { baseUrl: backendUrl } : undefined,
+  );
   if (!result.data) {
     const { status } = result.response;
     throw status === NOT_FOUND
