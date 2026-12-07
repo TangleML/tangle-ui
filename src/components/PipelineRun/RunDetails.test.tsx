@@ -11,7 +11,10 @@ import type {
   PipelineRunResponse,
 } from "@/api/types.gen";
 import { useCheckComponentSpecFromPath } from "@/hooks/useCheckComponentSpecFromPath";
-import { usePipelineRunData } from "@/hooks/usePipelineRunData";
+import {
+  useExecutionQueryData,
+  usePipelineRunData,
+} from "@/hooks/usePipelineRunData";
 import { useBackend } from "@/providers/BackendProvider";
 import { ComponentSpecProvider } from "@/providers/ComponentSpecProvider";
 import { ContextPanelProvider } from "@/providers/ContextPanelProvider";
@@ -130,6 +133,16 @@ describe("<RunDetails/>", () => {
     vi.clearAllMocks();
 
     vi.mocked(usePipelineRunData).mockReturnValue({
+      executionData: {
+        details: mockExecutionDetails,
+        state: mockExecutionState,
+      },
+      rootExecutionId: "456",
+      isLoading: false,
+      error: null,
+    });
+
+    vi.mocked(useExecutionQueryData).mockReturnValue({
       executionData: {
         details: mockExecutionDetails,
         state: mockExecutionState,
